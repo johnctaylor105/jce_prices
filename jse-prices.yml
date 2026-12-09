@@ -1,0 +1,44 @@
+name: JSE prices
+
+on:
+  schedule:
+    # 03:15 UTC (05:15 SAST), Tuesday to Saturday, picks up Monday to Friday closes
+    - cron: "15 3 * * 2-6"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Re-download a full year of history"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch JSE closes
+        env:
+          EODHD_API_TOKEN: ${{ secrets.EODHD_API_TOKEN }}
+          FORCE_BACKFILL: ${{ inputs.backfill || 'false' }}
+        run: python scripts/fetch_jse.py
+
+      - name: Commit data
+        run: |
+          git config user.name "jse-prices bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "JSE closes $(date -u +%Y-%m-%d)"
+            git push
+          fi
