@@ -17,7 +17,7 @@ import urllib.request
 
 API = "https://eodhd.com/api"
 TOKEN = os.environ.get("EODHD_API_TOKEN", "").strip()
-BACKFILL_DAYS = int(os.environ.get("BACKFILL_DAYS", "700"))
+BACKFILL_DAYS = int(os.environ.get("BACKFILL_DAYS", "800"))
 FORCE_BACKFILL = os.environ.get("FORCE_BACKFILL", "false").lower() == "true"
 KEEP_TYPES = {"Common Stock", "ETF"}
 STALE_DAYS = 10
