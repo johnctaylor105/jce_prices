@@ -1,7 +1,7 @@
 """Nightly JSE price collector for EODHD.
 
-Keeps data/history.csv (every share and ETF, daily close) and writes
-data/latest.json (one row per instrument with returns) and
+Keeps data/history.csv (every share and ETF, daily open, high, low, close and
+volume) and writes data/latest.json (one row per instrument with returns) and
 data/closes_1y.csv (last year of closes in rand, for charts).
 
 Needs the EODHD_API_TOKEN environment variable. Standard library only.
@@ -27,7 +27,7 @@ DATA = os.path.join(ROOT, "data")
 HISTORY = os.path.join(DATA, "history.csv")
 LATEST = os.path.join(DATA, "latest.json")
 CLOSES = os.path.join(DATA, "closes_1y.csv")
-FIELDS = ["date", "code", "close", "adj_close", "volume"]
+FIELDS = ["date", "code", "open", "high", "low", "close", "adj_close", "volume"]
 
 calls = 0
 
@@ -84,6 +84,9 @@ def add(rows, code, rec):
     rows[(rec["date"], code)] = {
         "date": rec["date"],
         "code": code,
+        "open": num(rec.get("open")),
+        "high": num(rec.get("high")),
+        "low": num(rec.get("low")),
         "close": close,
         "adj_close": adj,
         "volume": int(num(rec.get("volume")) or 0),
@@ -167,6 +170,12 @@ def main():
     def pct(now, then):
         return round((now / then - 1) * 100, 2) if now and then else None
 
+    def rand(v, div):
+        """Price in rand, or None when missing. History rows written before
+        open, high and low were kept have empty cells for them."""
+        v = num(v)
+        return round(v / div, 2) if v else None
+
     out = []
     year_ago = (as_of_d - dt.timedelta(days=366)).isoformat()
     chart = []
@@ -183,12 +192,17 @@ def main():
         adj = float(last["adj_close"])
         prev = float(series[-2]["adj_close"]) if len(series) > 1 else None
         vol = int(float(last["volume"]))
+        opn = num(last.get("open"))
         out.append({
             "code": code,
             "name": info.get("Name") or code,
             "type": "ETF" if info.get("Type") == "ETF" else "Share",
             "date": last["date"],
+            "open": rand(last.get("open"), div),
+            "high": rand(last.get("high"), div),
+            "low": rand(last.get("low"), div),
             "close": round(close / div, 2),
+            "chg_oc": pct(close, opn),
             "chg_1d": pct(adj, prev),
             "chg_1w": pct(adj, back(series, 7)),
             "chg_1m": pct(adj, back(series, 30)),
