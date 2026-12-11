@@ -187,7 +187,9 @@ def main():
         if (as_of_d - dt.date.fromisoformat(last["date"])).days > STALE_DAYS:
             continue
         info = universe[code]
-        div = 100.0 if info.get("Currency") == "ZAC" else 1.0
+        # EODHD sends every JSE price in cents, but its Currency field says "ZAC"
+        # for only some counters, so divide them all to get rand.
+        div = 100.0
         close = float(last["close"])
         adj = float(last["adj_close"])
         prev = float(series[-2]["adj_close"]) if len(series) > 1 else None
