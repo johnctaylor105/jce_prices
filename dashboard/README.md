@@ -21,6 +21,7 @@ The dashboard shows:
 | `scripts/sectors.py` | Final sector for each code: ICB, with property split out of Financials and hand placements for counters Listcorp does not list. |
 | `scripts/etf_categories.py` | ETF category for each code, from the JSE ETF list (ETF_List_v.101_0.xlsx). |
 | `build_all.sh` | Runs all three build scripts. |
+| `build_site.py` | Wraps `page.html` into a standalone web page (`index.html`) for GitHub Pages. |
 
 ## Rebuilding the data
 
@@ -42,6 +43,19 @@ To show new data on the dashboard, each file is uploaded to the dashboard and it
 | `jse_1w`, `jse_1m`, `jse_3m`, `jse_6m`, `jse_1y`, `jse_2y` | `jse_1w.json` and so on |
 | `ohlc_bm`, `ohlc_cg`, `ohlc_cs`, `ohlc_fin`, `ohlc_hc`, `ohlc_ind`, `ohlc_og`, `ohlc_prop`, `ohlc_tech`, `ohlc_tel`, `ohlc_etf` | `ohlc_<group>.json` |
 
-## Important
+## Two ways to view it
 
-`page.html` is not a standalone web page. It runs inside a Claude "Data" dashboard, which supplies the `dash` and `d3` objects and the styling variables it uses. Opened directly in a browser it will show nothing. It is kept here so the dashboard can be rebuilt or restored.
+`page.html` is the one source for both versions. Change it here and in the claude.ai dashboard together.
+
+1. **On claude.ai:** the dashboard at https://claude.ai/artifact/UXBYDujrffbKD83YKzCFsD. There `page.html` runs inside a Claude "Data" dashboard, which supplies the `dash` and `d3` objects and the styling variables.
+2. **As a public web page on GitHub Pages:** `build_site.py` wraps `page.html` with a small stand-in for those `dash` functions and styles, loads d3 from jsDelivr, and writes `index.html`. The `JSE prices` workflow runs `build_all.sh` and `build_site.py` after each nightly fetch and publishes the result to GitHub Pages, so the web version updates itself. The built site is not committed to the repository.
+
+To build the web version yourself:
+
+```
+bash dashboard/build_all.sh _site/data
+python3 dashboard/build_site.py _site
+cd _site && python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+Opening `page.html` on its own in a browser shows nothing; use the built `index.html`.

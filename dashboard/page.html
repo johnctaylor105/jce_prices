@@ -136,6 +136,7 @@
   window.hmRand = (v) => {
     if (v == null || isNaN(v)) return '—';
     const a = Math.abs(v);
+    if (a >= 1e12) return 'R' + (v / 1e12).toFixed(2) + 'tn';
     if (a >= 1e9) return 'R' + (v / 1e9).toFixed(2) + 'bn';
     if (a >= 1e6) return 'R' + (v / 1e6).toFixed(1) + 'm';
     if (a >= 1e3) return 'R' + (v / 1e3).toFixed(0) + 'k';
@@ -344,7 +345,7 @@
 
     const months = rows.filter((r, i) => i === 0 || r.date.slice(0, 7) !== rows[i - 1].date.slice(0, 7));
     const every = Math.max(1, Math.ceil(months.length / Math.max(2, Math.floor((W - ml - mr) / 70))));
-    const mfmt = d3.utcFormat('%b %y');
+    const mfmt = d3.utcFormat('%b %Y');
     svg.append('g').selectAll('text').data(months.filter((m, i) => i % every === 0 && (i > 0 || rows.length < 40))).join('text')
       .attr('x', (r) => x(r.date)).attr('y', H - 6).text((r) => mfmt(r.t));
     svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', H - mb + 0.5).attr('y2', H - mb + 0.5).style('stroke', 'var(--cds-chart-axis)');
@@ -530,7 +531,7 @@
     const months = pts.filter((p, i) => i === 0 || p.date.slice(0, 7) !== pts[i - 1].date.slice(0, 7));
     const every = Math.max(1, Math.ceil(months.length / Math.max(2, Math.floor((W - ml - mr) / 70))));
     svg.append('g').selectAll('text').data(months.filter((m, i) => i % every === 0 && (i > 0 || pts.length < 40))).join('text')
-      .attr('x', (p) => x(p.date)).attr('y', H - 6).text((p) => d3.utcFormat('%b %y')(p.t));
+      .attr('x', (p) => x(p.date)).attr('y', H - 6).text((p) => d3.utcFormat('%b %Y')(p.t));
 
     svg.append('path').datum(pts).attr('d', d3.line().x(cx).y((p) => yI(p.ret)))
       .style('fill', 'none').style('stroke', dash.colors[0]).style('stroke-width', 1);
