@@ -2,8 +2,10 @@ name: JSE prices
 
 on:
   schedule:
-    # 03:15 UTC (05:15 SAST), Tuesday to Saturday, picks up Monday to Friday closes
-    - cron: "15 3 * * 2-6"
+    # 20:00 SAST, Monday to Friday
+    - cron: "0 18 * * 1-5"
+    # 05:15 SAST Saturday, weekly full re-download
+    - cron: "15 3 * * 6"
   workflow_dispatch:
     inputs:
       backfill:
