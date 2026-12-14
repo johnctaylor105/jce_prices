@@ -6,7 +6,7 @@ Backup of the code behind the "JSE heatmap" dashboard on claude.ai
 The dashboard shows:
 
 - a heatmap of JSE shares or ETFs, grouped by sector or ETF type, sized by rand value traded and coloured by price change, for a day, 1 week, 1 month, 3 months, 6 months, 1 year or 2 years
-- a daily candlestick chart for any counter, with 50 and 200-day averages, 20-day average volume and optional Bollinger bands
+- a daily candlestick chart for any counter, with 50 and 200-day averages, 20-day average volume, a MACD (12, 26, 9) panel and optional Bollinger bands
 
 ## What is in this folder
 

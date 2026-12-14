@@ -110,9 +110,12 @@
     <span><i class="cs-sw" data-c="1"></i>200-day average</span>
     <span><i class="cs-sw" data-c="2"></i>20-day average volume</span>
     <label><input type="checkbox" id="cs-bb"> Bollinger bands (20-day, ±2 standard deviations)</label>
+    <label><input type="checkbox" id="cs-macd" checked> MACD (12, 26, 9)</label>
+    <span><i style="background: var(--color-fg)"></i>MACD line</span>
+    <span><i class="cs-sw" data-c="3"></i>signal line</span>
   </div>
   <div class="cs-chart dash-skeleton" data-draw="candles" data-source="ohlc_bm ohlc_cg ohlc_cs ohlc_fin ohlc_hc ohlc_ind ohlc_og ohlc_prop ohlc_tech ohlc_tel ohlc_etf"></div>
-  <p class="hm-note">Each candle is one trading day. The body runs from the opening to the closing price, green when the share closed above its open and red when it closed below. The thin line shows the day's high and low. Bars underneath show the number of shares traded. Past prices are adjusted for dividends and corporate actions, such as Anglo American's June 2025 share consolidation, so they line up with today's price; the latest day shows the actual traded prices. The price history starts in October 2024, so the 200-day average begins in late July 2025.</p>
+  <p class="hm-note">Each candle is one trading day. The body runs from the opening to the closing price, green when the share closed above its open and red when it closed below. The thin line shows the day's high and low. Bars underneath show the number of shares traded. Past prices are adjusted for dividends and corporate actions, such as Anglo American's June 2025 share consolidation, so they line up with today's price; the latest day shows the actual traded prices. The price history starts in October 2024, so the 200-day average begins in late July 2025. The MACD panel shows the 12-day exponential average of the close minus the 26-day one (dark line), a 9-day average of that (signal line) and the gap between them (bars). The line crossing above the signal is read as momentum turning up, and crossing below as momentum turning down.</p>
 </div>
 
 <script>
@@ -205,6 +208,10 @@
   window.csBB = false;
   document.querySelectorAll('#cs-bb').forEach((cb) => {
     cb.addEventListener('change', () => { window.csBB = cb.checked; dash.draw('candles'); });
+  });
+  window.csMacd = true;
+  document.querySelectorAll('#cs-macd').forEach((cb) => {
+    cb.addEventListener('change', () => { window.csMacd = cb.checked; dash.draw('candles'); });
   });
   document.querySelectorAll('.cs-sw').forEach((sw) => { sw.style.background = dash.colors[+sw.dataset.c]; });
 
@@ -307,20 +314,37 @@
       r.v20 = v20 ? d3.mean(v20) : null;
       if (c20) { const m = d3.mean(c20), sd = d3.deviation(c20); r.bbU = m + 2 * sd; r.bbL = m - 2 * sd; r.bbM = m; } else { r.bbU = r.bbL = r.bbM = null; }
     });
+    // MACD: 12-day EMA minus 26-day EMA of the close; signal = 9-day EMA of that; histogram = the gap.
+    const ema = (vals, n) => { const k = 2 / (n + 1); let e = null; return vals.map((v) => (e = e == null ? v : v * k + e * (1 - k))); };
+    const closes = rows.map((r) => r.c);
+    const e12 = ema(closes, 12), e26 = ema(closes, 26);
+    const macdLine = e12.map((v, i) => v - e26[i]);
+    const sigLine = ema(macdLine, 9);
+    rows.forEach((r, i) => {
+      const ok = i >= 33;
+      r.macd = ok ? macdLine[i] : null;
+      r.sig = ok ? sigLine[i] : null;
+      r.hist = ok ? macdLine[i] - sigLine[i] : null;
+    });
     if (window.csRange) rows = rows.slice(-window.csRange);
     const bbOn = !!window.csBB;
+    const macdOn = !!window.csMacd;
 
     const W = el.clientWidth || 600;
-    const H = W < 600 ? 340 : 420;
+    const base = W < 600 ? 340 : 420;
     const ml = 6, mr = 58, mt = 8, mb = 24;
-    const volH = Math.round((H - mt - mb) * 0.2);
-    const priceBottom = H - mb - volH - 10;
+    const volH = Math.round((base - mt - mb) * 0.2);
+    const priceBottom = base - mb - volH - 10;
+    const vb = base - mb;
+    const macdH = macdOn ? (W < 600 ? 90 : 110) : 0;
+    const macdTop = vb + 18, macdBot = macdTop + macdH;
+    const H = macdOn ? macdBot + mb : base;
 
     const x = d3.scaleBand().domain(rows.map((r) => r.date)).range([ml, W - mr]).paddingInner(0.3).paddingOuter(0.2);
     const lows = rows.flatMap((r) => [r.l, r.s50, r.s200, bbOn ? r.bbL : null]).filter((v) => v != null);
     const highs = rows.flatMap((r) => [r.h, r.s50, r.s200, bbOn ? r.bbU : null]).filter((v) => v != null);
     const yP = d3.scaleLinear().domain([d3.min(lows), d3.max(highs)]).nice().range([priceBottom, mt]);
-    const yV = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.v) || 1]).range([H - mb, H - mb - volH]);
+    const yV = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.v) || 1]).range([vb, vb - volH]);
     const fmtR = window.csPrice;
 
     const svg = d3.create('svg').attr('width', W).attr('height', H).attr('role', 'img')
@@ -365,7 +389,7 @@
       .style('fill', col);
     svg.append('g').selectAll('rect').data(rows).join('rect')
       .attr('x', (r) => x(r.date)).attr('width', Math.max(1, bw))
-      .attr('y', (r) => yV(r.v)).attr('height', (r) => H - mb - yV(r.v))
+      .attr('y', (r) => yV(r.v)).attr('height', (r) => vb - yV(r.v))
       .style('fill', 'var(--cds-chart-muted)');
     svg.append('path').datum(rows.filter((r) => r.v20 != null))
       .attr('d', d3.line().x(cx).y((r) => yV(r.v20)))
@@ -374,6 +398,24 @@
       svg.append('path').datum(rows.filter((r) => r[k] != null))
         .attr('d', d3.line().x(cx).y((r) => yP(r[k])))
         .style('fill', 'none').style('stroke', dash.colors[c]).style('stroke-width', 1.75);
+    }
+
+    if (macdOn) {
+      const mrows = rows.filter((r) => r.macd != null);
+      const mExt = d3.extent(mrows.flatMap((r) => [r.macd, r.sig, r.hist]).concat([0]));
+      const yM = d3.scaleLinear().domain(mExt[0] === mExt[1] ? [-1, 1] : mExt).nice().range([macdBot, macdTop]);
+      svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', vb + 0.5).attr('y2', vb + 0.5).style('stroke', 'var(--cds-chart-grid)');
+      svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', yM(0)).attr('y2', yM(0)).style('stroke', 'var(--cds-chart-reference)');
+      svg.append('text').attr('x', ml).attr('y', macdTop + 10).text('MACD (12, 26, 9)');
+      svg.append('text').attr('x', W - mr + 6).attr('y', yM(0)).attr('dy', '0.32em').text('0');
+      svg.append('g').selectAll('rect').data(mrows).join('rect')
+        .attr('x', (r) => x(r.date)).attr('width', Math.max(1, bw))
+        .attr('y', (r) => Math.min(yM(0), yM(r.hist))).attr('height', (r) => Math.max(0.5, Math.abs(yM(r.hist) - yM(0))))
+        .style('fill', (r) => (r.hist >= 0 ? 'var(--color-ok)' : 'var(--color-bad)')).style('opacity', 0.55);
+      svg.append('path').datum(mrows).attr('d', d3.line().x(cx).y((r) => yM(r.macd)))
+        .style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.25);
+      svg.append('path').datum(mrows).attr('d', d3.line().x(cx).y((r) => yM(r.sig)))
+        .style('fill', 'none').style('stroke', dash.colors[3]).style('stroke-width', 1.25);
     }
 
     const cross = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
@@ -396,6 +438,7 @@
         [window.csFile() === 'etf' ? 'Units traded' : 'Shares traded', d3.format(',')(r.v)],
         ['50-day average', r.s50 != null ? fmtR(r.s50) : '—'],
         ['200-day average', r.s200 != null ? fmtR(r.s200) : '—']]
+        .concat(macdOn && r.macd != null ? [['MACD', d3.format('.2f')(r.macd)], ['Signal', d3.format('.2f')(r.sig)], ['Histogram', d3.format('+.2f')(r.hist)]] : [])
         .concat(bbOn && r.bbU != null ? [['Bollinger upper', fmtR(r.bbU)], ['Bollinger lower', fmtR(r.bbL)]] : []);
       tip.replaceChildren(name, ...lines.map(([k, v]) => {
         const row = document.createElement('div');
