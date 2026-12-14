@@ -13,6 +13,13 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+# One run at a time, so two runs never publish the site over each other.
+concurrency:
+  group: jse-prices
+  cancel-in-progress: false
 
 jobs:
   fetch:
@@ -42,3 +49,25 @@ jobs:
             git commit -m "JSE closes $(date -u +%Y-%m-%d)"
             git push
           fi
+
+      # The dashboard site is built fresh each run and published to GitHub Pages.
+      # It is not committed, so the repository does not grow with it.
+      - name: Build dashboard site
+        run: |
+          bash dashboard/build_all.sh _site/data
+          python3 dashboard/build_site.py _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: fetch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
