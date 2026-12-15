@@ -4,6 +4,10 @@ Keeps data/history.csv (every share and ETF, daily open, high, low, close and
 volume) and writes data/latest.json (one row per instrument with returns) and
 data/closes_1y.csv (last year of closes in rand, for charts).
 
+Also writes data/fx_daily.csv: about two years of daily closing exchange rates
+for USD, EUR, GBP, ZAR, JPY and CNH, each as units per 1 US dollar, so any
+cross rate is one division. A currency failure never stops the share prices.
+
 Needs the EODHD_API_TOKEN environment variable. Standard library only.
 """
 import csv
@@ -27,6 +31,17 @@ DATA = os.path.join(ROOT, "data")
 HISTORY = os.path.join(DATA, "history.csv")
 LATEST = os.path.join(DATA, "latest.json")
 CLOSES = os.path.join(DATA, "closes_1y.csv")
+FX = os.path.join(DATA, "fx_daily.csv")
+FX_DAYS = int(os.environ.get("FX_DAYS", "800"))
+# Currency -> (EODHD pair, True if the pair is quoted as USD per unit of it).
+FX_PAIRS = {
+    "EUR": ("EURUSD", True),
+    "GBP": ("GBPUSD", True),
+    "ZAR": ("USDZAR", False),
+    "JPY": ("USDJPY", False),
+    "CNH": ("USDCNH", False),
+}
+FX_REQUIRED = {"EUR", "GBP", "ZAR"}
 FIELDS = ["date", "code", "open", "high", "low", "close", "adj_close", "volume"]
 
 calls = 0
@@ -105,6 +120,49 @@ def per_ticker(rows, codes, start):
             print(f"  {i}/{len(codes)} done", flush=True)
         time.sleep(0.05)
     return failed
+
+
+def fetch_fx(today):
+    """Write data/fx_daily.csv: date plus units of each currency per 1 USD.
+
+    Only weekdays on which every fetched currency has a close are kept. A
+    currency whose download fails is left out with a warning, unless it is
+    one of FX_REQUIRED, in which case the old file is kept unchanged.
+    """
+    start = (today - dt.timedelta(days=FX_DAYS)).isoformat()
+    per_usd = {}
+    for ccy, (pair, usd_per_unit) in FX_PAIRS.items():
+        try:
+            recs = get(f"eod/{pair}.FOREX", **{"from": start, "order": "a"}) or []
+        except Exception as e:  # noqa: BLE001
+            print(f"FX {pair} failed: {e}", flush=True)
+            continue
+        series = {}
+        for rec in recs:
+            close = num(rec.get("close"))
+            d = rec.get("date")
+            if not d or close is None or close <= 0:
+                continue
+            if dt.date.fromisoformat(d).weekday() >= 5:
+                continue
+            series[d] = 1.0 / close if usd_per_unit else close
+        if series:
+            per_usd[ccy] = series
+        else:
+            print(f"FX {pair} returned no rows", flush=True)
+
+    missing = FX_REQUIRED - set(per_usd)
+    if missing:
+        print(f"FX not written, missing {sorted(missing)}", flush=True)
+        return
+    ccys = [c for c in FX_PAIRS if c in per_usd]
+    dates = sorted(set.intersection(*(set(s) for s in per_usd.values())))
+    with open(FX, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["date", "USD"] + ccys)
+        for d in dates:
+            w.writerow([d, 1] + [f"{per_usd[c][d]:.6g}" for c in ccys])
+    print(f"FX: {len(dates)} days to {dates[-1] if dates else '-'} for USD, {', '.join(ccys)}", flush=True)
 
 
 def main():
@@ -241,6 +299,11 @@ def main():
     print(f"as_of {as_of}: {len(out)} instruments, {calls} API calls, {len(failed)} failures")
     for line in failed[:20]:
         print("  failed", line)
+
+    try:
+        fetch_fx(today)
+    except Exception as e:  # noqa: BLE001
+        print(f"FX step failed: {e}", flush=True)
 
 
 if __name__ == "__main__":
