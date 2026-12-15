@@ -1,0 +1,878 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+  .hm-lede { margin: 0 0 var(--cds-gap-md); font-size: var(--cds-font-size-heading); line-height: 1.4; max-width: 60ch; }
+  .hm-lede b { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .hm-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .hm-head { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-lg); align-items: center; justify-content: space-between; margin-bottom: var(--cds-gap-md); }
+  .hm-head h2 { margin: 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .hm-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+  .hm-legend { display: flex; align-items: center; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+  .hm-legend i { display: block; width: 18px; height: 12px; border-radius: 2px; }
+  .hm-map { position: relative; min-height: 420px; }
+  .hm-tile { position: absolute; box-sizing: border-box; overflow: hidden; border-radius: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; cursor: default; font-variant-numeric: tabular-nums; }
+  .hm-tile .c { font-weight: var(--cds-font-weight-medium); white-space: nowrap; }
+  .hm-tile .p { opacity: .9; white-space: nowrap; }
+  .hm-tile.on { outline: 2px solid var(--color-fg); outline-offset: -2px; z-index: 1; }
+  .hm-group { position: absolute; box-sizing: border-box; border: 1px solid var(--color-border-line); border-radius: 3px; background: var(--color-bg); }
+  .hm-glabel { height: 18px; line-height: 18px; padding: 0 6px; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--cds-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .hm-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); min-width: 180px; max-width: 260px; font-variant-numeric: tabular-nums; }
+  .hm-tip .n { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-body); margin-bottom: 4px; }
+  .hm-tip .r { display: flex; justify-content: space-between; gap: var(--cds-gap-md); color: var(--cds-text-secondary); }
+  .hm-tip .r span:last-child { color: var(--color-fg); }
+  .hm-note { margin: var(--cds-gap-md) 0 0; font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); max-width: 75ch; }
+  .hm-msg { padding: var(--cds-pad-xl) 0; color: var(--cds-text-secondary); text-align: center; }
+  .cs-card { margin-top: var(--cds-gap-lg); }
+  .cs-sub { margin: 0 0 var(--cds-gap-sm); color: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .cs-sub b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .cs-chart { position: relative; min-height: 360px; }
+  .cs-chart svg { display: block; }
+  .cs-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); align-items: center; margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--cds-text-secondary); }
+  .cs-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .cs-legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+  .cs-legend label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .cs-chart svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+</style>
+
+<p class="hm-lede" id="takeaway" data-read lang="en-ZA" data-draw="dlede" data-source="day_summary">—</p>
+<p class="hm-lede" id="takeaway-period" data-read lang="en-ZA" data-draw="plede" data-source="period_summary" hidden>—</p>
+
+<div class="hm-card" id="heatmap" data-embeddable>
+  <div class="hm-head">
+    <h2>Change by sector, sized by value traded</h2>
+    <div class="hm-controls">
+      <select class="dash-select" id="hm-period" aria-label="Period">
+        <option value="day">Day</option>
+        <option value="1w">1 week</option>
+        <option value="1m">1 month</option>
+        <option value="3m">3 months</option>
+        <option value="6m">6 months</option>
+        <option value="1y">1 year</option>
+        <option value="2y">2 years</option>
+      </select>
+      <select class="dash-select" id="hm-kind" aria-label="Instrument type">
+        <option value="Share" selected>Shares</option>
+        <option value="ETF">ETFs</option>
+      </select>
+      <div class="hm-legend" aria-hidden="true">
+        <span data-draw="leg-lo">—</span><i class="hm-sw" data-t="-1"></i><i class="hm-sw" data-t="-0.5"></i><i class="hm-sw" data-t="-0.15"></i><i class="hm-sw" data-t="0"></i><i class="hm-sw" data-t="0.15"></i><i class="hm-sw" data-t="0.5"></i><i class="hm-sw" data-t="1"></i><span data-draw="leg-hi">—</span>
+      </div>
+    </div>
+  </div>
+  <div class="hm-map dash-skeleton" data-draw="map" data-source="jse_day jse_1w jse_1m jse_3m jse_6m jse_1y jse_2y"></div>
+  <p class="hm-note">Counters are grouped by ICB industry as listed on Listcorp, with property split out of Financials. Choose "ETFs" to see ETFs instead, grouped by type using the categories in the JSE's ETF list. A few counters Listcorp does not list, such as preference shares and recent listings, are placed with their parent company or by type. Each block is one counter, and its area is the rand value traded. For a day, the colour is the change from that day's opening price to its closing price. For longer periods, it is the change from the close at the start of the period to the latest close, adjusted for dividends, and the area is the value traded over the period. Periods count trading days back from the latest trading day: 1 week is 5, 1 month 21, 3 months 63, 6 months 126, 1 year 252 and 2 years 504. The colour scale widens with the period, as shown in the legend. Hover or tap a block for its prices.</p>
+</div>
+
+<div class="hm-card cs-card" id="candles" data-embeddable>
+  <div class="hm-head">
+    <h2>Daily candlesticks</h2>
+    <div class="hm-controls">
+      <select class="dash-select" id="cs-type" aria-label="Shares or ETFs">
+        <option value="share" selected>Shares</option>
+        <option value="etf">ETFs</option>
+      </select>
+      <select class="dash-select" id="cs-group" aria-label="Sector or ETF group">
+        <option value="bm">Basic Materials</option>
+        <option value="cg">Consumer Goods</option>
+        <option value="cs" selected>Consumer Services</option>
+        <option value="fin">Financials</option>
+        <option value="hc">Health Care</option>
+        <option value="ind">Industrials</option>
+        <option value="og">Oil &amp; Gas</option>
+        <option value="prop">Property</option>
+        <option value="tech">Technology</option>
+        <option value="tel">Telecommunications</option>
+        <option value="etf|Top 40" hidden disabled>Top 40</option>
+        <option value="etf|Local equity" hidden disabled>Local equity</option>
+        <option value="etf|International equity" hidden disabled>International equity</option>
+        <option value="etf|Commodities" hidden disabled>Commodities</option>
+        <option value="etf|Local bonds" hidden disabled>Local bonds and cash</option>
+        <option value="etf|International bonds" hidden disabled>International bonds</option>
+        <option value="etf|Local property" hidden disabled>Local property</option>
+        <option value="etf|International property" hidden disabled>International property</option>
+        <option value="etf|Multi-asset" hidden disabled>Multi-asset</option>
+        <option value="etf|Actively managed" hidden disabled>Actively managed</option>
+        <option value="etf|ETNs on US shares" hidden disabled>ETNs on US shares</option>
+        <option value="etf|Currency ETNs" hidden disabled>Currency ETNs</option>
+      </select>
+      <select class="dash-select" data-draw="cs-code" aria-label="Share" data-source="ohlc_bm ohlc_cg ohlc_cs ohlc_fin ohlc_hc ohlc_ind ohlc_og ohlc_prop ohlc_tech ohlc_tel ohlc_etf"></select>
+      <select class="dash-select" id="cs-range" aria-label="Range">
+        <option value="63">3 months</option>
+        <option value="126" selected>6 months</option>
+        <option value="252">1 year</option>
+        <option value="0">All (since Oct 2024)</option>
+      </select>
+    </div>
+  </div>
+  <p class="cs-sub" data-draw="cs-sub" data-source="ohlc_bm ohlc_cg ohlc_cs ohlc_fin ohlc_hc ohlc_ind ohlc_og ohlc_prop ohlc_tech ohlc_tel ohlc_etf">—</p>
+  <div class="cs-legend">
+    <span><i class="cs-sw" data-c="0"></i>50-day average</span>
+    <span><i class="cs-sw" data-c="1"></i>200-day average</span>
+    <span><i class="cs-sw" data-c="2"></i>20-day average volume</span>
+    <label><input type="checkbox" id="cs-bb"> Bollinger bands (20-day, ±2 standard deviations)</label>
+    <label><input type="checkbox" id="cs-macd" checked> MACD (12, 26, 9)</label>
+    <span><i style="background: var(--color-fg)"></i>MACD line</span>
+    <span><i class="cs-sw" data-c="3"></i>signal line</span>
+  </div>
+  <div class="cs-chart dash-skeleton" data-draw="candles" data-source="ohlc_bm ohlc_cg ohlc_cs ohlc_fin ohlc_hc ohlc_ind ohlc_og ohlc_prop ohlc_tech ohlc_tel ohlc_etf"></div>
+  <p class="hm-note">Each candle is one trading day. The body runs from the opening to the closing price, green when the share closed above its open and red when it closed below. The thin line shows the day's high and low. Bars underneath show the number of shares traded. Past prices are adjusted for dividends and corporate actions, such as Anglo American's June 2025 share consolidation, so they line up with today's price; the latest day shows the actual traded prices. The price history starts in October 2024, so the 200-day average begins in late July 2025. The MACD panel shows the 12-day exponential average of the close minus the 26-day one (dark line), a 9-day average of that (signal line) and the gap between them (bars). The line crossing above the signal is read as momentum turning up, and crossing below as momentum turning down.</p>
+</div>
+
+<script>
+  window.hmScale = { day: 4, '1w': 6, '1m': 12, '3m': 20, '6m': 30, '1y': 40, '2y': 60 };
+  window.hmPlabel = { '1w': 'week', '1m': 'month', '3m': '3 months', '6m': '6 months', '1y': 'year', '2y': '2 years' };
+  window.hmColor = (chg, scale) => {
+    const t = Math.max(-1, Math.min(1, (chg || 0) / (scale || 4)));
+    if (Math.abs(t) < 0.02) return 'color-mix(in oklab, var(--color-fg) 8%, var(--color-panel))';
+    const p = Math.round(18 + 72 * Math.abs(t));
+    return `color-mix(in oklab, ${t > 0 ? 'var(--color-ok)' : 'var(--color-bad)'} ${p}%, var(--color-panel))`;
+  };
+  window.hmRand = (v) => {
+    if (v == null || isNaN(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e12) return 'R' + (v / 1e12).toFixed(2) + 'tn';
+    if (a >= 1e9) return 'R' + (v / 1e9).toFixed(2) + 'bn';
+    if (a >= 1e6) return 'R' + (v / 1e6).toFixed(1) + 'm';
+    if (a >= 1e3) return 'R' + (v / 1e3).toFixed(0) + 'k';
+    return 'R' + Math.round(v);
+  };
+  window.hmPct = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%';
+  window.hmKind = 'Share';
+  window.hmPeriod = 'day';
+  document.querySelectorAll('#hm-period').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      window.hmPeriod = sel.value;
+      document.querySelectorAll('#takeaway').forEach((p) => { p.hidden = sel.value !== 'day'; });
+      document.querySelectorAll('#takeaway-period').forEach((p) => { p.hidden = sel.value === 'day'; });
+      dash.draw('map');
+      dash.draw('plede');
+      dash.draw('dlede');
+      dash.draw('leg-lo');
+      dash.draw('leg-hi');
+    });
+  });
+
+  document.querySelectorAll('.hm-sw').forEach((el) => { el.style.background = hmColor(+el.dataset.t * 4); });
+  document.querySelectorAll('#hm-kind').forEach((sel) => {
+    sel.addEventListener('change', () => { window.hmKind = sel.value; dash.draw('map'); dash.draw('dlede'); dash.draw('plede'); });
+  });
+
+  dash.calc('day_summary', {
+    inputs: ['jse_day'],
+    title: 'Shares and ETFs up, down and total value traded',
+    description: 'For shares and for ETFs separately, counts those that traded on the day by whether they closed above or below their open, and adds up the rand value traded.',
+    fn: (day) => ['Share', 'ETF'].map((kind) => {
+      const rows = day.filter((r) => r.type === kind);
+      return {
+        kind,
+        traded: rows.length,
+        up: rows.filter((r) => +r.chg_oc_pct > 0).length,
+        down: rows.filter((r) => +r.chg_oc_pct < 0).length,
+        value_total: rows.reduce((s, r) => s + (+r.value_traded_zar || 0), 0),
+      };
+    }),
+  });
+  window.hmKindWord = () => (window.hmKind === 'ETF' ? 'JSE ETFs' : 'JSE shares');
+  // The latest trading day, read from the day file, so the words follow the data.
+  window.hmAsOfText = (withYear = true) => {
+    const d = dash.data('jse_day');
+    const v = d.status === 'ok' && d.data && d.data[0] ? d.data[0].date : null;
+    if (!v) return 'the latest trading day';
+    return d3.utcFormat(withYear ? '%A %-d %B %Y' : '%A %-d %B')(d3.utcParse('%Y-%m-%d')(v));
+  };
+  window.hmLedeMark = (source, where, field, text) => {
+    const b = document.createElement('b');
+    b.dataset.source = source;
+    b.dataset.field = field;
+    b.dataset.where = where;
+    b.textContent = text;
+    return b;
+  };
+  dash.draw('dlede', (el) => {
+    const s = dash.data('day_summary');
+    if (s.status === 'loading') return;
+    const row = s.status === 'ok' && s.data ? s.data.find((x) => x.kind === window.hmKind) : null;
+    if (!row) { el.textContent = '—'; return; }
+    const w = 'kind=' + window.hmKind;
+    const mk = (f, t) => window.hmLedeMark('day_summary', w, f, t);
+    el.replaceChildren('On ' + window.hmAsOfText() + ', ', mk('up', String(row.up)), ' of the ', mk('traded', String(row.traded)),
+      ' ' + window.hmKindWord() + ' that traded closed above their opening price and ', mk('down', String(row.down)),
+      ' closed below it, with ', mk('value_total', hmRand(row.value_total)), ' changing hands.');
+  });
+
+  // ---- Candlestick for any counter ----
+  window.csRange = 126;
+  document.querySelectorAll('#cs-range').forEach((sel) => {
+    sel.addEventListener('change', () => { window.csRange = +sel.value; dash.draw('candles'); });
+  });
+  window.csBB = false;
+  document.querySelectorAll('#cs-bb').forEach((cb) => {
+    cb.addEventListener('change', () => { window.csBB = cb.checked; dash.draw('candles'); });
+  });
+  window.csMacd = true;
+  document.querySelectorAll('#cs-macd').forEach((cb) => {
+    cb.addEventListener('change', () => { window.csMacd = cb.checked; dash.draw('candles'); });
+  });
+  document.querySelectorAll('.cs-sw').forEach((sw) => { sw.style.background = dash.colors[+sw.dataset.c]; });
+
+  // Group choice: a sector file id, or 'etf|<category>' for one ETF category of the ETF file.
+  window.csGroup = 'cs';
+  window.csCode = 'SHP';
+  window.csFile = () => window.csGroup.split('|')[0];
+  window.csList = () => {
+    const d = dash.data('ohlc_' + window.csFile());
+    if (d.status !== 'ok') return { status: d.status, rows: [] };
+    const cat = window.csGroup.split('|')[1];
+    return { status: 'ok', rows: cat ? d.data.filter((r) => r.etf_cat === cat) : d.data };
+  };
+  window.csSeries = () => {
+    const l = window.csList();
+    if (l.status !== 'ok') return { status: l.status, row: null };
+    let row = l.rows.find((r) => r.code === window.csCode);
+    if (!row && l.rows.length) { row = l.rows[0]; window.csCode = row.code; }
+    return { status: 'ok', row: row || null };
+  };
+  // Each counter's days arrive as lists, which the data layer may hand over as JSON text.
+  window.csArr = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? JSON.parse(v) : []);
+  window.csRows = (row) => {
+    const parse = d3.utcParse('%Y%m%d');
+    const [D, O, Hh, Lo, C, V] = ['d', 'o', 'h', 'l', 'c', 'v'].map((k) => window.csArr(row[k]));
+    return D.map((dt, i) => {
+      const s = String(dt);
+      return { date: s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6), t: parse(s), o: +O[i], h: +Hh[i], l: +Lo[i], c: +C[i], v: +V[i] };
+    });
+  };
+  window.csRedraw = () => { for (const n of ['cs-code', 'cs-sub', 'candles']) dash.draw(n); };
+  document.querySelectorAll('#cs-group').forEach((sel) => {
+    sel.addEventListener('change', () => { window.csGroup = sel.value; window.csCode = null; window.csRedraw(); });
+  });
+  // Shares or ETFs: show only that type's groups, and pick the first one.
+  const csDefault = { share: 'cs', etf: 'etf|Top 40' };
+  document.querySelectorAll('#cs-type').forEach((typeSel) => {
+    typeSel.addEventListener('change', () => {
+      const isEtf = typeSel.value === 'etf';
+      document.querySelectorAll('#cs-group').forEach((g) => {
+        g.querySelectorAll('option').forEach((o) => {
+          const show = o.value.startsWith('etf|') === isEtf;
+          o.hidden = !show;
+          o.disabled = !show;
+        });
+        g.value = csDefault[typeSel.value];
+        window.csGroup = g.value;
+      });
+      window.csCode = null;
+      window.csRedraw();
+    });
+  });
+  dash.draw('cs-code', (sel) => {
+    const l = window.csList();
+    if (l.status !== 'ok') { sel.replaceChildren(new Option(l.status === 'loading' ? 'Loading…' : '—', '')); return; }
+    window.csSeries();
+    sel.replaceChildren(...l.rows.map((r) => new Option(r.name + ' (' + r.code + ')', r.code)));
+    sel.value = window.csCode || '';
+    sel.onchange = () => { window.csCode = sel.value; window.csRedraw(); };
+  });
+
+  window.csMark = (source, field, code, text) => {
+    const b = document.createElement('b');
+    b.dataset.source = source;
+    b.dataset.field = field;
+    b.dataset.where = 'code=' + encodeURIComponent(code);
+    b.textContent = text;
+    return b;
+  };
+  window.csPrice = (v) => 'R' + (Math.abs(v) >= 10 ? d3.format(',.2f')(v) : d3.format(',.3~f')(v));
+  dash.draw('cs-sub', (el) => {
+    const { status, row } = window.csSeries();
+    if (status === 'loading') return;
+    if (!row) { el.textContent = status === 'ok' ? 'No counters in this group.' : '—'; return; }
+    const src = 'ohlc_' + window.csFile();
+    el.replaceChildren(row.name + ' (' + row.code + ') last closed at ',
+      window.csMark(src, 'last_close', row.code, window.csPrice(+row.last_close)), ' on ',
+      window.csMark(src, 'last_date', row.code, d3.utcFormat('%-d %B %Y')(d3.utcParse('%Y-%m-%d')(row.last_date))), '.');
+  });
+
+  dash.draw('candles', (el) => {
+    const { status, row } = window.csSeries();
+    if (status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    if (!row) {
+      const m = document.createElement('div');
+      m.className = 'hm-msg';
+      m.textContent = status === 'error' ? 'The price file for this group could not be loaded.' : '—';
+      el.replaceChildren(m);
+      return;
+    }
+    const nm = row.name;
+    let rows = window.csRows(row);
+    rows.forEach((r, i) => { r.prev = i ? rows[i - 1].c : null; });
+    const win = (i, n, f) => (i >= n - 1 ? rows.slice(i - n + 1, i + 1).map(f) : null);
+    rows.forEach((r, i) => {
+      const c50 = win(i, 50, (q) => q.c), c200 = win(i, 200, (q) => q.c), c20 = win(i, 20, (q) => q.c), v20 = win(i, 20, (q) => q.v);
+      r.s50 = c50 ? d3.mean(c50) : null;
+      r.s200 = c200 ? d3.mean(c200) : null;
+      r.v20 = v20 ? d3.mean(v20) : null;
+      if (c20) { const m = d3.mean(c20), sd = d3.deviation(c20); r.bbU = m + 2 * sd; r.bbL = m - 2 * sd; r.bbM = m; } else { r.bbU = r.bbL = r.bbM = null; }
+    });
+    // MACD: 12-day EMA minus 26-day EMA of the close; signal = 9-day EMA of that; histogram = the gap.
+    const ema = (vals, n) => { const k = 2 / (n + 1); let e = null; return vals.map((v) => (e = e == null ? v : v * k + e * (1 - k))); };
+    const closes = rows.map((r) => r.c);
+    const e12 = ema(closes, 12), e26 = ema(closes, 26);
+    const macdLine = e12.map((v, i) => v - e26[i]);
+    const sigLine = ema(macdLine, 9);
+    rows.forEach((r, i) => {
+      const ok = i >= 33;
+      r.macd = ok ? macdLine[i] : null;
+      r.sig = ok ? sigLine[i] : null;
+      r.hist = ok ? macdLine[i] - sigLine[i] : null;
+    });
+    if (window.csRange) rows = rows.slice(-window.csRange);
+    const bbOn = !!window.csBB;
+    const macdOn = !!window.csMacd;
+
+    const W = el.clientWidth || 600;
+    const base = W < 600 ? 340 : 420;
+    const ml = 6, mr = 58, mt = 8, mb = 24;
+    const volH = Math.round((base - mt - mb) * 0.2);
+    const priceBottom = base - mb - volH - 10;
+    const vb = base - mb;
+    const macdH = macdOn ? (W < 600 ? 90 : 110) : 0;
+    const macdTop = vb + 18, macdBot = macdTop + macdH;
+    const H = macdOn ? macdBot + mb : base;
+
+    const x = d3.scaleBand().domain(rows.map((r) => r.date)).range([ml, W - mr]).paddingInner(0.3).paddingOuter(0.2);
+    const lows = rows.flatMap((r) => [r.l, r.s50, r.s200, bbOn ? r.bbL : null]).filter((v) => v != null);
+    const highs = rows.flatMap((r) => [r.h, r.s50, r.s200, bbOn ? r.bbU : null]).filter((v) => v != null);
+    const yP = d3.scaleLinear().domain([d3.min(lows), d3.max(highs)]).nice().range([priceBottom, mt]);
+    const yV = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.v) || 1]).range([vb, vb - volH]);
+    const fmtR = window.csPrice;
+
+    const svg = d3.create('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Daily candlestick chart of ${nm} from ${rows[0].date} to ${rows[rows.length - 1].date}, with daily volume.`);
+
+    const ticks = yP.ticks(W < 600 ? 4 : 6);
+    const grid = svg.append('g');
+    grid.selectAll('line').data(ticks).join('line')
+      .attr('x1', ml).attr('x2', W - mr).attr('y1', (t) => yP(t)).attr('y2', (t) => yP(t))
+      .style('stroke', 'var(--cds-chart-grid)');
+    grid.selectAll('text').data(ticks).join('text')
+      .attr('x', W - mr + 6).attr('y', (t) => yP(t)).attr('dy', '0.32em').text((t) => 'R' + d3.format(',~r')(t));
+
+    const months = rows.filter((r, i) => i === 0 || r.date.slice(0, 7) !== rows[i - 1].date.slice(0, 7));
+    const every = Math.max(1, Math.ceil(months.length / Math.max(2, Math.floor((W - ml - mr) / 70))));
+    const mfmt = d3.utcFormat('%b %Y');
+    svg.append('g').selectAll('text').data(months.filter((m, i) => i % every === 0 && (i > 0 || rows.length < 40))).join('text')
+      .attr('x', (r) => x(r.date)).attr('y', H - 6).text((r) => mfmt(r.t));
+    svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', H - mb + 0.5).attr('y2', H - mb + 0.5).style('stroke', 'var(--cds-chart-axis)');
+
+    const bw = x.bandwidth();
+    const cx = (r) => x(r.date) + bw / 2;
+    const col = (r) => (r.c >= r.o ? 'var(--color-ok)' : 'var(--color-bad)');
+    if (bbOn) {
+      const bb = rows.filter((r) => r.bbU != null);
+      svg.append('path').datum(bb)
+        .attr('d', d3.area().x(cx).y0((r) => yP(r.bbL)).y1((r) => yP(r.bbU)))
+        .style('fill', dash.colors[3]).style('fill-opacity', 0.12);
+      for (const k of ['bbU', 'bbL', 'bbM']) {
+        svg.append('path').datum(bb).attr('d', d3.line().x(cx).y((r) => yP(r[k])))
+          .style('fill', 'none').style('stroke', dash.colors[3]).style('stroke-width', 1)
+          .style('stroke-dasharray', k === 'bbM' ? '3 3' : null).style('opacity', 0.8);
+      }
+    }
+    const g = svg.append('g');
+    g.selectAll('line').data(rows).join('line')
+      .attr('x1', cx).attr('x2', cx).attr('y1', (r) => yP(r.h)).attr('y2', (r) => yP(r.l))
+      .style('stroke', col).style('stroke-width', 1);
+    g.selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.date)).attr('width', Math.max(1, bw))
+      .attr('y', (r) => yP(Math.max(r.o, r.c))).attr('height', (r) => Math.max(1, Math.abs(yP(r.o) - yP(r.c))))
+      .style('fill', col);
+    svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r) => x(r.date)).attr('width', Math.max(1, bw))
+      .attr('y', (r) => yV(r.v)).attr('height', (r) => vb - yV(r.v))
+      .style('fill', 'var(--cds-chart-muted)');
+    svg.append('path').datum(rows.filter((r) => r.v20 != null))
+      .attr('d', d3.line().x(cx).y((r) => yV(r.v20)))
+      .style('fill', 'none').style('stroke', dash.colors[2]).style('stroke-width', 1.5);
+    for (const [k, c] of [['s200', 1], ['s50', 0]]) {
+      svg.append('path').datum(rows.filter((r) => r[k] != null))
+        .attr('d', d3.line().x(cx).y((r) => yP(r[k])))
+        .style('fill', 'none').style('stroke', dash.colors[c]).style('stroke-width', 1.75);
+    }
+
+    if (macdOn) {
+      const mrows = rows.filter((r) => r.macd != null);
+      const mExt = d3.extent(mrows.flatMap((r) => [r.macd, r.sig, r.hist]).concat([0]));
+      const yM = d3.scaleLinear().domain(mExt[0] === mExt[1] ? [-1, 1] : mExt).nice().range([macdBot, macdTop]);
+      svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', vb + 0.5).attr('y2', vb + 0.5).style('stroke', 'var(--cds-chart-grid)');
+      svg.append('line').attr('x1', ml).attr('x2', W - mr).attr('y1', yM(0)).attr('y2', yM(0)).style('stroke', 'var(--cds-chart-reference)');
+      svg.append('text').attr('x', ml).attr('y', macdTop + 10).text('MACD (12, 26, 9)');
+      svg.append('text').attr('x', W - mr + 6).attr('y', yM(0)).attr('dy', '0.32em').text('0');
+      svg.append('g').selectAll('rect').data(mrows).join('rect')
+        .attr('x', (r) => x(r.date)).attr('width', Math.max(1, bw))
+        .attr('y', (r) => Math.min(yM(0), yM(r.hist))).attr('height', (r) => Math.max(0.5, Math.abs(yM(r.hist) - yM(0))))
+        .style('fill', (r) => (r.hist >= 0 ? 'var(--color-ok)' : 'var(--color-bad)')).style('opacity', 0.55);
+      svg.append('path').datum(mrows).attr('d', d3.line().x(cx).y((r) => yM(r.macd)))
+        .style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.25);
+      svg.append('path').datum(mrows).attr('d', d3.line().x(cx).y((r) => yM(r.sig)))
+        .style('fill', 'none').style('stroke', dash.colors[3]).style('stroke-width', 1.25);
+    }
+
+    const cross = svg.append('line').attr('y1', mt).attr('y2', H - mb).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+    const tip = document.createElement('div');
+    tip.className = 'hm-tip';
+    tip.hidden = true;
+    const step = x.step();
+    const hover = (ev) => {
+      const box = el.getBoundingClientRect();
+      const px = ev.clientX - box.left, py = ev.clientY - box.top;
+      const i = Math.max(0, Math.min(rows.length - 1, Math.floor((px - ml - x.paddingOuter() * step) / step)));
+      const r = rows[i];
+      cross.attr('x1', cx(r)).attr('x2', cx(r)).style('display', null);
+      const name = document.createElement('div');
+      name.className = 'n';
+      name.textContent = d3.utcFormat('%a %-d %b %Y')(r.t);
+      const lines = [['Open', fmtR(r.o)], ['High', fmtR(r.h)], ['Low', fmtR(r.l)], ['Close', fmtR(r.c)],
+        ['Open to close', hmPct((r.c / r.o - 1) * 100)],
+        ['Vs previous close', r.prev ? hmPct((r.c / r.prev - 1) * 100) : '—'],
+        [window.csFile() === 'etf' ? 'Units traded' : 'Shares traded', d3.format(',')(r.v)],
+        ['50-day average', r.s50 != null ? fmtR(r.s50) : '—'],
+        ['200-day average', r.s200 != null ? fmtR(r.s200) : '—']]
+        .concat(macdOn && r.macd != null ? [['MACD', d3.format('.2f')(r.macd)], ['Signal', d3.format('.2f')(r.sig)], ['Histogram', d3.format('+.2f')(r.hist)]] : [])
+        .concat(bbOn && r.bbU != null ? [['Bollinger upper', fmtR(r.bbU)], ['Bollinger lower', fmtR(r.bbL)]] : []);
+      tip.replaceChildren(name, ...lines.map(([k, v]) => {
+        const row = document.createElement('div');
+        row.className = 'r';
+        const a = document.createElement('span'); a.textContent = k;
+        const b = document.createElement('span'); b.textContent = v;
+        row.append(a, b);
+        return row;
+      }));
+      tip.hidden = false;
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      tip.style.left = Math.max(0, Math.min(W - tw, px + 14 + tw > W ? px - tw - 14 : px + 14)) + 'px';
+      tip.style.top = Math.max(0, Math.min(H - th, py - th / 2)) + 'px';
+    };
+    svg.append('rect').attr('x', ml).attr('y', mt).attr('width', W - ml - mr).attr('height', H - mt - mb)
+      .style('fill', 'transparent')
+      .on('pointermove', hover).on('pointerdown', hover)
+      .on('pointerleave', () => { tip.hidden = true; cross.style('display', 'none'); });
+
+    el.replaceChildren(svg.node(), tip);
+  });
+
+  dash.calc('period_summary', {
+    inputs: ['jse_1w', 'jse_1m', 'jse_3m', 'jse_6m', 'jse_1y', 'jse_2y'],
+    title: 'Counters up, down and value traded by period',
+    description: 'For each period, counts the counters that traded by whether they rose or fell from the close at the start of the period, and adds up the rand value traded over it.',
+    fn: (w1, m1, m3, m6, y1, y2) => [['1w', w1], ['1m', m1], ['3m', m3], ['6m', m6], ['1y', y1], ['2y', y2]].flatMap(([period, all]) => ['Share', 'ETF'].map((kind) => {
+      const rows = all.filter((r) => r.type === kind);
+      return {
+        period,
+        kind,
+        traded: rows.length,
+        up: rows.filter((r) => +r.chg_pct > 0).length,
+        down: rows.filter((r) => +r.chg_pct < 0).length,
+        value_total: rows.reduce((s, r) => s + (+r.value_traded_zar || 0), 0),
+      };
+    })),
+  });
+  dash.draw('plede', (el) => {
+    const p = window.hmPeriod;
+    if (p === 'day') return;
+    const s = dash.data('period_summary');
+    if (s.status === 'loading') return;
+    const row = s.status === 'ok' && s.data ? s.data.find((x) => x.period === p && x.kind === window.hmKind) : null;
+    if (!row) { el.textContent = '—'; return; }
+    const mk = (field, text) => window.hmLedeMark('period_summary', 'period=' + p + '&kind=' + window.hmKind, field, text);
+    el.replaceChildren(
+      'Over the last ' + window.hmPlabel[p] + ' to ' + window.hmAsOfText(false) + ', ',
+      mk('up', String(row.up)), ' of the ', mk('traded', String(row.traded)),
+      ' ' + window.hmKindWord() + ' that traded rose and ', mk('down', String(row.down)),
+      ' fell, with ', mk('value_total', hmRand(row.value_total)), ' changing hands.');
+  });
+  dash.draw('leg-lo', (el) => { el.textContent = '−' + window.hmScale[window.hmPeriod] + '%'; });
+  dash.draw('leg-hi', (el) => { el.textContent = '+' + window.hmScale[window.hmPeriod] + '%'; });
+
+  dash.draw('map', (el) => {
+    const wk = window.hmPeriod !== 'day';
+    const dsId = wk ? 'jse_' + window.hmPeriod : 'jse_day';
+    const fld = wk ? 'chg_pct' : 'chg_oc_pct';
+    const scale = window.hmScale[window.hmPeriod] || 4;
+    const d = dash.data(dsId);
+    if (d.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    if (d.status !== 'ok') {
+      const m = document.createElement('div');
+      m.className = 'hm-msg';
+      m.textContent = d.status === 'error' ? 'The price file could not be loaded.' : '—';
+      el.replaceChildren(m);
+      return;
+    }
+    const rows = d.data.filter((r) => +r.value_traded_zar > 0 && (!window.hmKind || r.type === window.hmKind));
+    const W = el.clientWidth || 600;
+    const H = Math.max(360, Math.min(720, Math.round(W * (W < 600 ? 1.3 : 0.6))));
+    el.style.height = H + 'px';
+
+    // Sectors are regions of one map, so their sizes compare directly.
+    const groups = Array.from(d3.group(rows, (r) => (window.hmKind === 'ETF' ? r.etf_cat || 'Other ETFs' : r.sector || 'Other')), ([sector, kids]) => ({ sector, children: kids }));
+    const root = d3.hierarchy({ children: groups })
+      .sum((r) => (r.children ? 0 : +r.value_traded_zar || 0))
+      .sort((a, b) => b.value - a.value);
+    d3.treemap().size([W, H]).tile(d3.treemapSquarify.ratio(1.2))
+      .paddingOuter((n) => (n.depth === 1 ? 2 : 0))
+      .paddingTop((n) => (n.depth === 1 ? 20 : 0))
+      .paddingInner((n) => (n.depth === 0 ? 3 : 1))(root);
+
+    const heads = (root.children || []).filter((g) => g.x1 - g.x0 >= 24 && g.y1 - g.y0 >= 24).map((g) => {
+      const gw = g.x1 - g.x0;
+      const hd = document.createElement('div');
+      hd.className = 'hm-group';
+      Object.assign(hd.style, { left: g.x0 + 'px', top: g.y0 + 'px', width: gw + 'px', height: (g.y1 - g.y0) + 'px' });
+      const lab = document.createElement('div');
+      lab.className = 'hm-glabel';
+      const kids = g.leaves().map((l) => l.data);
+      const up = kids.filter((r) => +r[fld] > 0).length;
+      const dn = kids.filter((r) => +r[fld] < 0).length;
+      const full = g.data.sector + ' · ' + hmRand(g.value) + ' · ' + up + ' up, ' + dn + ' down';
+      lab.textContent = gw > 200 ? full : g.data.sector;
+      lab.dataset.full = full;
+      hd.appendChild(lab);
+      return hd;
+    });
+
+    const tip = document.createElement('div');
+    tip.className = 'hm-tip';
+    tip.hidden = true;
+
+    const tiles = root.leaves().filter((n) => n.x1 - n.x0 > 0.5 && n.y1 - n.y0 > 0.5).map((n) => {
+      const r = n.data, w = n.x1 - n.x0, h = n.y1 - n.y0;
+      const t = document.createElement('div');
+      t.className = 'hm-tile';
+      Object.assign(t.style, { left: n.x0 + 'px', top: n.y0 + 'px', width: w + 'px', height: h + 'px', background: hmColor(+r[fld], scale) });
+      const strong = Math.abs(+r[fld]) >= scale / 2;
+      t.style.color = strong ? '#fff' : 'var(--color-fg)';
+      const fs = Math.max(9, Math.min(22, Math.min(w / 4.2, h / 2.8)));
+      if (w >= 30 && h >= 16) {
+        const c = document.createElement('span');
+        c.className = 'c';
+        c.style.fontSize = fs + 'px';
+        c.textContent = r.code;
+        t.appendChild(c);
+        if (h >= fs * 2.6 && w >= fs * 3.4) {
+          const p = document.createElement('span');
+          p.className = 'p';
+          p.style.fontSize = Math.max(9, fs * 0.72) + 'px';
+          p.dataset.source = dsId;
+          p.dataset.field = fld;
+          p.dataset.where = 'code=' + encodeURIComponent(r.code);
+          p.textContent = hmPct(+r[fld]);
+          t.appendChild(p);
+        }
+      }
+      const show = (ev) => {
+        el.querySelectorAll('.hm-tile.on').forEach((x) => x.classList.remove('on'));
+        t.classList.add('on');
+        const zar = (v) => (v == null || v === '' ? '—' : 'R' + d3.format(',.2f')(+v));
+        const lines = wk ? [
+          [r.etf_cat ? 'ETF type' : 'Sector', r.etf_cat || r.sector || 'Other'],
+          ['Change over ' + window.hmPlabel[window.hmPeriod], hmPct(+r.chg_pct)],
+          ['Close on ' + d3.utcFormat('%-d %b %Y')(d3.utcParse('%Y-%m-%d')(r.base_date)), zar(r.base_close_zar)],
+          ['Period high', zar(r.high_zar)],
+          ['Period low', zar(r.low_zar)],
+          ['Latest close', zar(r.close_zar)],
+          ['Days traded', String(r.days_traded)],
+          ['Value traded', hmRand(+r.value_traded_zar)],
+          ['Share of period', d3.format('.1%')(+r.value_traded_zar / root.value)],
+        ] : [
+          [r.etf_cat ? 'ETF type' : 'Sector', r.etf_cat || r.sector || 'Other'],
+          ['Open to close', hmPct(+r.chg_oc_pct)],
+          ['Vs previous close', r.chg_1d_pct == null ? '—' : hmPct(+r.chg_1d_pct)],
+          ['Open', zar(r.open_zar)],
+          ['High', zar(r.high_zar)],
+          ['Low', zar(r.low_zar)],
+          ['Close', zar(r.close_zar)],
+          ['Value traded', hmRand(+r.value_traded_zar)],
+          ['Share of day', d3.format('.1%')(+r.value_traded_zar / root.value)],
+        ];
+        const name = document.createElement('div');
+        name.className = 'n';
+        name.textContent = r.code + ' · ' + r.name;
+        tip.replaceChildren(name, ...lines.map(([k, v]) => {
+          const row = document.createElement('div');
+          row.className = 'r';
+          const a = document.createElement('span'); a.textContent = k;
+          const b = document.createElement('span'); b.textContent = v;
+          row.append(a, b);
+          return row;
+        }));
+        tip.hidden = false;
+        const box = el.getBoundingClientRect();
+        const x = ev.clientX - box.left, y = ev.clientY - box.top;
+        const tw = tip.offsetWidth, th = tip.offsetHeight;
+        tip.style.left = Math.max(0, Math.min(W - tw, x + 12 + tw > W ? x - tw - 12 : x + 12)) + 'px';
+        tip.style.top = Math.max(0, Math.min(H - th, y + 12 + th > H ? y - th - 12 : y + 12)) + 'px';
+      };
+      t.addEventListener('pointermove', show);
+      t.addEventListener('pointerdown', show);
+      t.addEventListener('pointerleave', () => { t.classList.remove('on'); tip.hidden = true; });
+      return t;
+    });
+
+    const svgLabel = wk
+      ? `Treemap of ${rows.length} JSE counters for the ${window.hmPlabel[window.hmPeriod]} to ${window.hmAsOfText()}, grouped by sector, sized by value traded and coloured by change over the period.`
+      : `Treemap of ${rows.length} JSE counters on ${window.hmAsOfText()}, grouped by sector, sized by value traded and coloured by open to close change.`;
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', svgLabel);
+    el.replaceChildren(...heads, ...tiles, tip);
+  });
+</script>
+
+<style>
+  .fx-card { margin-top: var(--cds-gap-lg); }
+  .fx-wrap { overflow-x: auto; margin-bottom: var(--cds-gap-lg); }
+  .fx-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .fx-table th { text-align: right; font-weight: var(--cds-font-weight-medium); padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .fx-table td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; cursor: pointer; }
+  .fx-table th.l, .fx-table td.l { text-align: left; }
+  .fx-table td.b { font-weight: var(--cds-font-weight-medium); cursor: default; }
+  .fx-table td.same { color: var(--cds-text-secondary); cursor: default; }
+  .fx-table td.pick:hover { background: color-mix(in oklab, var(--color-fg) 6%, var(--color-panel)); }
+  .fx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cds-gap-md); min-height: 2rem; margin: var(--cds-gap-sm) 0; font-variant-numeric: tabular-nums; }
+  .fx-head .p { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .fx-head .m { color: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .fx-up { color: var(--color-ok); }
+  .fx-down { color: var(--color-bad); }
+  .fx-chart { position: relative; min-height: 300px; }
+  .fx-chart svg { display: block; width: 100%; }
+  .fx-chart svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .fx-chart .grid line { stroke: var(--cds-chart-grid); }
+  .fx-chart .axis path, .fx-chart .axis line { stroke: var(--cds-chart-axis); }
+  .fx-btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 5px 10px; border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+</style>
+
+<div class="hm-card fx-card" id="currencies" data-embeddable>
+  <div class="hm-head">
+    <h2>Currency cross rates</h2>
+  </div>
+  <p class="cs-sub">Closing rates on <b data-draw="fx-date" data-source="fx_daily">—</b>. Read across: one unit of the row currency buys this much of the column currency. Click a rate to chart it below.</p>
+  <div class="fx-wrap">
+    <table class="fx-table" data-source="fx_cross" data-row-key="base">
+      <thead>
+        <tr>
+          <th class="l" data-field="base">1 unit of</th>
+          <th data-field="USD">USD</th>
+          <th data-field="EUR">EUR</th>
+          <th data-field="GBP">GBP</th>
+          <th data-field="ZAR">ZAR</th>
+          <th data-field="JPY">JPY</th>
+          <th data-field="CNH">CNH</th>
+        </tr>
+      </thead>
+      <tbody data-draw="fx-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="hm-head" id="fx-plot">
+    <h2>Currency chart</h2>
+    <div class="hm-controls">
+      <label class="cs-sub">Price of 1
+        <select class="dash-select fx-base" aria-label="Currency to price">
+          <option value="USD" selected>USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="ZAR">ZAR</option><option value="JPY">JPY</option><option value="CNH">CNH</option>
+        </select>
+      </label>
+      <label class="cs-sub">in
+        <select class="dash-select fx-quote" aria-label="Currency to price it in">
+          <option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="ZAR" selected>ZAR</option><option value="JPY">JPY</option><option value="CNH">CNH</option>
+        </select>
+      </label>
+      <button type="button" class="fx-btn fx-swap">Swap</button>
+      <select class="dash-select fx-range" aria-label="Range">
+        <option value="1m">1 month</option>
+        <option value="3m">3 months</option>
+        <option value="ytd">This year</option>
+        <option value="1y" selected>1 year</option>
+        <option value="2y">2 years</option>
+      </select>
+    </div>
+  </div>
+  <div class="fx-head" data-draw="fx-head" data-source="fx_changes"></div>
+  <div class="fx-chart" data-draw="fx-chart" data-source="fx_daily"></div>
+  <p class="hm-note">EODHD daily forex closes for EUR, GBP, ZAR, JPY and offshore yuan (CNH) against the US dollar, collected by the same nightly job. Every other cross rate is worked out from those, so a cross can differ very slightly from a directly quoted rate.</p>
+</div>
+
+<script>
+  dash.calc('fx_cross', {
+    inputs: ['fx_daily'],
+    title: 'Cross rates on the last day',
+    description: 'For each currency, how much of every other currency one unit buys at the latest close, worked out from rates per US dollar.',
+    fn: (fx) => {
+      const ccys = ['USD', 'EUR', 'GBP', 'ZAR', 'JPY', 'CNH'];
+      if (!fx.length) return [];
+      const last = fx[fx.length - 1];
+      const round = (v) => v >= 100 ? Math.round(v * 100) / 100 : v >= 1 ? Math.round(v * 1e4) / 1e4 : Number(v.toPrecision(4));
+      return ccys.filter((b) => +last[b] > 0).map((b) => {
+        const row = { base: b, date: last.date };
+        for (const q of ccys) row[q] = +last[q] > 0 ? (q === b ? 1 : round(+last[q] / +last[b])) : null;
+        return row;
+      });
+    }
+  });
+
+  dash.calc('fx_changes', {
+    inputs: ['fx_daily'],
+    title: 'Currency pair changes',
+    description: 'For every pair, the latest rate and its percentage change over 1 month, 3 months, this year, 1 year and 2 years.',
+    fn: (fx) => {
+      const ccys = ['USD', 'EUR', 'GBP', 'ZAR', 'JPY', 'CNH'];
+      if (!fx.length) return [];
+      const last = fx[fx.length - 1];
+      const end = new Date(last.date + 'T00:00:00Z');
+      const upTo = (t) => { let r = null; for (const x of fx) { if (x.date <= t) r = x; else break; } return r; };
+      const back = (days) => upTo(new Date(end.getTime() - days * 864e5).toISOString().slice(0, 10));
+      const bases = { chg_1m: back(30), chg_3m: back(91), chg_ytd: upTo((end.getUTCFullYear() - 1) + '-12-31'), chg_1y: back(365), chg_2y: back(730) };
+      const rate = (r, b, q) => r && +r[b] > 0 && +r[q] > 0 ? +r[q] / +r[b] : null;
+      const round = (v) => v >= 100 ? Math.round(v * 100) / 100 : v >= 1 ? Math.round(v * 1e4) / 1e4 : Number(v.toPrecision(4));
+      const out = [];
+      for (const b of ccys) for (const q of ccys) {
+        if (b === q) continue;
+        const now = rate(last, b, q);
+        if (now == null) continue;
+        const row = { pair: b + q, base: b, quote: q, date: last.date, rate: round(now) };
+        for (const k in bases) { const then = rate(bases[k], b, q); row[k] = then ? Math.round((now / then - 1) * 1e4) / 100 : null; }
+        out.push(row);
+      }
+      return out;
+    }
+  });
+
+  window.fx = {
+    base: 'USD', quote: 'ZAR', range: '1y',
+    CCYS: ['USD', 'EUR', 'GBP', 'ZAR', 'JPY', 'CNH'],
+    RANGE: { '1m': ['chg_1m', 'over 1 month', 30], '3m': ['chg_3m', 'over 3 months', 91], 'ytd': ['chg_ytd', 'this year', 0], '1y': ['chg_1y', 'over 1 year', 366], '2y': ['chg_2y', 'over 2 years', 731] },
+    fmt: (v) => v == null ? '—' : v >= 100 ? d3.format(',.2f')(v) : v >= 1 ? d3.format('.4f')(v) : d3.format('.4r')(v),
+    pct: (v) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%',
+    el(tag, attrs, text) {
+      const e = document.createElement(tag);
+      if (attrs) for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      return e;
+    },
+    msg(d) { return d.status === 'loading' ? '' : d.status === 'ok' ? 'No currency rates yet.' : 'Currency rates are not available yet.'; },
+    pick(b, q) {
+      fx.base = b; fx.quote = q;
+      document.querySelectorAll('.fx-base').forEach((s) => { s.value = b; });
+      document.querySelectorAll('.fx-quote').forEach((s) => { s.value = q; });
+      dash.draw('fx-head'); dash.draw('fx-chart');
+    }
+  };
+
+  dash.draw('fx-date', (el) => {
+    const d = dash.data('fx_daily');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+    const i = d.data.length - 1;
+    el.replaceChildren(fx.el('span', { 'data-source': 'fx_daily', 'data-field': 'date', 'data-row': String(i) }, d3.utcFormat('%-d %b %Y')(new Date(d.data[i].date + 'T00:00:00Z'))));
+  });
+
+  dash.draw('fx-rows', (tb) => {
+    const raw = dash.data('fx_daily');
+    const c = dash.data('fx_cross');
+    if (raw.status !== 'ok' || c.status !== 'ok' || !c.data || !c.data.length) {
+      const tr = fx.el('tr');
+      tr.append(fx.el('td', { class: 'l same', colspan: '7' }, fx.msg(raw)));
+      tb.replaceChildren(tr);
+      return;
+    }
+    tb.replaceChildren(...c.data.map((r) => {
+      const tr = fx.el('tr');
+      tr.append(fx.el('td', { class: 'l b' }, r.base));
+      for (const q of fx.CCYS) {
+        const same = q === r.base;
+        const td = fx.el('td', { class: same ? 'same' : 'pick', title: same ? null : 'Chart ' + r.base + ' in ' + q }, same ? '1' : fx.fmt(r[q]));
+        if (!same && r[q] != null) td.addEventListener('click', () => {
+          fx.pick(r.base, q);
+          const sec = document.getElementById('fx-plot');
+          if (sec) sec.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        });
+        tr.append(td);
+      }
+      return tr;
+    }));
+  });
+
+  dash.draw('fx-head', (el) => {
+    const d = dash.data('fx_changes');
+    if (d.status !== 'ok' || !d.data) { el.replaceChildren(); return; }
+    if (fx.base === fx.quote) { el.replaceChildren(fx.el('span', { class: 'm' }, 'Pick two different currencies.')); return; }
+    const r = d.data.find((x) => x.base === fx.base && x.quote === fx.quote);
+    if (!r) { el.replaceChildren(fx.el('span', { class: 'm' }, 'No rate for ' + fx.base + ' in ' + fx.quote + '.')); return; }
+    const w = 'pair=' + encodeURIComponent(r.pair);
+    const [f, label] = fx.RANGE[fx.range];
+    const p = fx.el('span', { class: 'p' });
+    p.append(document.createTextNode('1 ' + r.base + ' = '), fx.el('span', { 'data-source': 'fx_changes', 'data-field': 'rate', 'data-where': w }, fx.fmt(r.rate)), document.createTextNode(' ' + r.quote));
+    const chg = fx.el('span');
+    chg.append(fx.el('span', { class: r[f] > 0 ? 'fx-up' : r[f] < 0 ? 'fx-down' : null, 'data-source': 'fx_changes', 'data-field': f, 'data-where': w }, fx.pct(r[f])), document.createTextNode(' ' + label));
+    el.replaceChildren(p, chg, fx.el('span', { class: 'm' }, 'close on ' + d3.utcFormat('%-d %b %Y')(new Date(r.date + 'T00:00:00Z'))));
+  });
+
+  dash.draw('fx-chart', (el) => {
+    const d = dash.data('fx_daily');
+    if (d.status !== 'ok' || !d.data.length) { el.replaceChildren(fx.el('p', { class: 'hm-msg' }, fx.msg(d))); return; }
+    const b = fx.base, q = fx.quote;
+    if (b === q) { el.replaceChildren(); return; }
+    const all = [];
+    for (const r of d.data) { const vb = +r[b], vq = +r[q]; if (vb > 0 && vq > 0) all.push({ d: new Date(r.date + 'T00:00:00Z'), c: vq / vb }); }
+    if (!all.length) { el.replaceChildren(fx.el('p', { class: 'hm-msg' }, 'No history for ' + b + ' in ' + q + '.')); return; }
+    const end = all[all.length - 1].d;
+    const start = fx.range === 'ytd' ? new Date(Date.UTC(end.getUTCFullYear(), 0, 1)) : new Date(end.getTime() - fx.RANGE[fx.range][2] * 864e5);
+    const pts = all.filter((p) => p.d >= start);
+
+    const W = Math.max(280, el.clientWidth || 600), H = 300;
+    const y = d3.scaleLinear().domain(d3.extent(pts, (p) => p.c)).nice(5);
+    const yTicks = y.ticks(5);
+    const span = y.domain()[1] - y.domain()[0];
+    const yFmt = (v) => d3.format(span >= 50 ? ',.0f' : span >= 5 ? ',.1f' : span >= 0.5 ? '.2f' : span >= 0.05 ? '.3f' : '.4~r')(v);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '12px sans-serif';
+    const m = { top: 10, right: 16, bottom: 26, left: Math.ceil(d3.max(yTicks, (t) => ctx.measureText(yFmt(t)).width)) + 12 };
+    const x = d3.scaleUtc().domain(d3.extent(pts, (p) => p.d)).range([m.left, W - m.right]);
+    y.range([H - m.bottom, m.top]);
+
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', `Price of 1 ${b} in ${q}`);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(yTicks).join('line')
+      .attr('x1', m.left).attr('x2', W - m.right).attr('y1', (t) => y(t)).attr('y2', (t) => y(t));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.left},0)`)
+      .call(d3.axisLeft(y).tickValues(yTicks).tickFormat(yFmt).tickSize(0).tickPadding(8)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.bottom})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.left - m.right) / 90))).tickSizeOuter(0)
+        .tickFormat(d3.utcFormat(['1m', '3m'].includes(fx.range) ? '%-d %b' : '%b %y')));
+    svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 2).style('stroke', dash.colors[0])
+      .attr('d', d3.line().x((p) => x(p.d)).y((p) => y(p.c)));
+    const dot = svg.append('circle').attr('r', 4).style('fill', dash.colors[0]).style('display', 'none');
+    const overlay = svg.append('rect').attr('x', m.left).attr('y', m.top).attr('width', W - m.left - m.right).attr('height', H - m.top - m.bottom).attr('fill', 'transparent');
+
+    const tip = fx.el('div', { class: 'hm-tip' });
+    tip.hidden = true;
+    const bis = d3.bisector((p) => p.d).center;
+    const show = (ev) => {
+      const [mx] = d3.pointer(ev);
+      const p = pts[bis(pts, x.invert(mx))];
+      if (!p) return;
+      dot.style('display', null).attr('cx', x(p.d)).attr('cy', y(p.c));
+      tip.replaceChildren(fx.el('div', { class: 'n' }, d3.utcFormat('%a %-d %b %Y')(p.d)), fx.el('div', null, '1 ' + b + ' = ' + fx.fmt(p.c) + ' ' + q));
+      tip.hidden = false;
+      const scale = el.clientWidth / W;
+      tip.style.left = Math.min(Math.max(0, x(p.d) * scale + 12), el.clientWidth - tip.offsetWidth) + 'px';
+      tip.style.top = Math.max(0, y(p.c) * scale - 56) + 'px';
+    };
+    overlay.on('pointermove', show).on('pointerdown', show)
+      .on('pointerleave', () => { dot.style('display', 'none'); tip.hidden = true; });
+    el.replaceChildren(svg.node(), tip);
+  });
+
+  document.querySelectorAll('.fx-base').forEach((s) => s.addEventListener('change', () => fx.pick(s.value, fx.quote)));
+  document.querySelectorAll('.fx-quote').forEach((s) => s.addEventListener('change', () => fx.pick(fx.base, s.value)));
+  document.querySelectorAll('.fx-swap').forEach((btn) => btn.addEventListener('click', () => fx.pick(fx.quote, fx.base)));
+  document.querySelectorAll('.fx-range').forEach((s) => s.addEventListener('change', () => { fx.range = s.value; dash.draw('fx-head'); dash.draw('fx-chart'); }));
+</script>
