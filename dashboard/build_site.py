@@ -15,6 +15,18 @@ site = sys.argv[1]
 os.makedirs(site, exist_ok=True)
 page = open(os.path.join(here, "page.html"), encoding="utf-8").read()
 
+# Currency rates: data/fx_daily.csv (units per 1 USD) becomes <site>/data/fx_daily.json.
+fx_csv = os.path.join(os.path.dirname(here), "data", "fx_daily.csv")
+if os.path.exists(fx_csv):
+    import csv
+    os.makedirs(os.path.join(site, "data"), exist_ok=True)
+    with open(fx_csv, newline="") as f:
+        fx_rows = [{k: (v if k == "date" else (float(v) if v else None)) for k, v in r.items()} for r in csv.DictReader(f)]
+    json.dump({"rows": fx_rows}, open(os.path.join(site, "data", "fx_daily.json"), "w"), separators=(",", ":"))
+    print("fx_daily.json:", len(fx_rows), "days")
+else:
+    print("no data/fx_daily.csv yet; the currency card will say rates are not available")
+
 as_of = ""
 day = os.path.join(site, "data", "jse_day.json")
 if os.path.exists(day):
@@ -26,7 +38,7 @@ HEAD = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JSE heatmap and charts</title>
+<title>JSE heatmap, charts and currencies</title>
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <style>
   :root {
@@ -68,7 +80,7 @@ HEAD = r"""<!DOCTYPE html>
 </head>
 <body>
 <div id="dash-root">
-<h1 class="site-title">JSE heatmap and charts</h1>
+<h1 class="site-title">JSE heatmap, charts and currencies</h1>
 <script>
 /* Stand-in for the claude.ai dashboard API, so the same page runs as a plain web page. */
 (function () {

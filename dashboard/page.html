@@ -627,3 +627,252 @@
     el.replaceChildren(...heads, ...tiles, tip);
   });
 </script>
+
+<style>
+  .fx-card { margin-top: var(--cds-gap-lg); }
+  .fx-wrap { overflow-x: auto; margin-bottom: var(--cds-gap-lg); }
+  .fx-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .fx-table th { text-align: right; font-weight: var(--cds-font-weight-medium); padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .fx-table td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; cursor: pointer; }
+  .fx-table th.l, .fx-table td.l { text-align: left; }
+  .fx-table td.b { font-weight: var(--cds-font-weight-medium); cursor: default; }
+  .fx-table td.same { color: var(--cds-text-secondary); cursor: default; }
+  .fx-table td.pick:hover { background: color-mix(in oklab, var(--color-fg) 6%, var(--color-panel)); }
+  .fx-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cds-gap-md); min-height: 2rem; margin: var(--cds-gap-sm) 0; font-variant-numeric: tabular-nums; }
+  .fx-head .p { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .fx-head .m { color: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .fx-up { color: var(--color-ok); }
+  .fx-down { color: var(--color-bad); }
+  .fx-chart { position: relative; min-height: 300px; }
+  .fx-chart svg { display: block; width: 100%; }
+  .fx-chart svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .fx-chart .grid line { stroke: var(--cds-chart-grid); }
+  .fx-chart .axis path, .fx-chart .axis line { stroke: var(--cds-chart-axis); }
+  .fx-btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 5px 10px; border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+</style>
+
+<div class="hm-card fx-card" id="currencies" data-embeddable>
+  <div class="hm-head">
+    <h2>Currency cross rates</h2>
+  </div>
+  <p class="cs-sub">Closing rates on <b data-draw="fx-date" data-source="fx_daily">—</b>. Read across: one unit of the row currency buys this much of the column currency. Click a rate to chart it below.</p>
+  <div class="fx-wrap">
+    <table class="fx-table" data-source="fx_cross" data-row-key="base">
+      <thead>
+        <tr>
+          <th class="l" data-field="base">1 unit of</th>
+          <th data-field="USD">USD</th>
+          <th data-field="EUR">EUR</th>
+          <th data-field="GBP">GBP</th>
+          <th data-field="ZAR">ZAR</th>
+          <th data-field="JPY">JPY</th>
+          <th data-field="CNH">CNH</th>
+        </tr>
+      </thead>
+      <tbody data-draw="fx-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="hm-head" id="fx-plot">
+    <h2>Currency chart</h2>
+    <div class="hm-controls">
+      <label class="cs-sub">Price of 1
+        <select class="dash-select fx-base" aria-label="Currency to price">
+          <option value="USD" selected>USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="ZAR">ZAR</option><option value="JPY">JPY</option><option value="CNH">CNH</option>
+        </select>
+      </label>
+      <label class="cs-sub">in
+        <select class="dash-select fx-quote" aria-label="Currency to price it in">
+          <option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="ZAR" selected>ZAR</option><option value="JPY">JPY</option><option value="CNH">CNH</option>
+        </select>
+      </label>
+      <button type="button" class="fx-btn fx-swap">Swap</button>
+      <select class="dash-select fx-range" aria-label="Range">
+        <option value="1m">1 month</option>
+        <option value="3m">3 months</option>
+        <option value="ytd">This year</option>
+        <option value="1y" selected>1 year</option>
+        <option value="2y">2 years</option>
+      </select>
+    </div>
+  </div>
+  <div class="fx-head" data-draw="fx-head" data-source="fx_changes"></div>
+  <div class="fx-chart" data-draw="fx-chart" data-source="fx_daily"></div>
+  <p class="hm-note">EODHD daily forex closes for EUR, GBP, ZAR, JPY and offshore yuan (CNH) against the US dollar, collected by the same nightly job. Every other cross rate is worked out from those, so a cross can differ very slightly from a directly quoted rate.</p>
+</div>
+
+<script>
+  dash.calc('fx_cross', {
+    inputs: ['fx_daily'],
+    title: 'Cross rates on the last day',
+    description: 'For each currency, how much of every other currency one unit buys at the latest close, worked out from rates per US dollar.',
+    fn: (fx) => {
+      const ccys = ['USD', 'EUR', 'GBP', 'ZAR', 'JPY', 'CNH'];
+      if (!fx.length) return [];
+      const last = fx[fx.length - 1];
+      const round = (v) => v >= 100 ? Math.round(v * 100) / 100 : v >= 1 ? Math.round(v * 1e4) / 1e4 : Number(v.toPrecision(4));
+      return ccys.filter((b) => +last[b] > 0).map((b) => {
+        const row = { base: b, date: last.date };
+        for (const q of ccys) row[q] = +last[q] > 0 ? (q === b ? 1 : round(+last[q] / +last[b])) : null;
+        return row;
+      });
+    }
+  });
+
+  dash.calc('fx_changes', {
+    inputs: ['fx_daily'],
+    title: 'Currency pair changes',
+    description: 'For every pair, the latest rate and its percentage change over 1 month, 3 months, this year, 1 year and 2 years.',
+    fn: (fx) => {
+      const ccys = ['USD', 'EUR', 'GBP', 'ZAR', 'JPY', 'CNH'];
+      if (!fx.length) return [];
+      const last = fx[fx.length - 1];
+      const end = new Date(last.date + 'T00:00:00Z');
+      const upTo = (t) => { let r = null; for (const x of fx) { if (x.date <= t) r = x; else break; } return r; };
+      const back = (days) => upTo(new Date(end.getTime() - days * 864e5).toISOString().slice(0, 10));
+      const bases = { chg_1m: back(30), chg_3m: back(91), chg_ytd: upTo((end.getUTCFullYear() - 1) + '-12-31'), chg_1y: back(365), chg_2y: back(730) };
+      const rate = (r, b, q) => r && +r[b] > 0 && +r[q] > 0 ? +r[q] / +r[b] : null;
+      const round = (v) => v >= 100 ? Math.round(v * 100) / 100 : v >= 1 ? Math.round(v * 1e4) / 1e4 : Number(v.toPrecision(4));
+      const out = [];
+      for (const b of ccys) for (const q of ccys) {
+        if (b === q) continue;
+        const now = rate(last, b, q);
+        if (now == null) continue;
+        const row = { pair: b + q, base: b, quote: q, date: last.date, rate: round(now) };
+        for (const k in bases) { const then = rate(bases[k], b, q); row[k] = then ? Math.round((now / then - 1) * 1e4) / 100 : null; }
+        out.push(row);
+      }
+      return out;
+    }
+  });
+
+  window.fx = {
+    base: 'USD', quote: 'ZAR', range: '1y',
+    CCYS: ['USD', 'EUR', 'GBP', 'ZAR', 'JPY', 'CNH'],
+    RANGE: { '1m': ['chg_1m', 'over 1 month', 30], '3m': ['chg_3m', 'over 3 months', 91], 'ytd': ['chg_ytd', 'this year', 0], '1y': ['chg_1y', 'over 1 year', 366], '2y': ['chg_2y', 'over 2 years', 731] },
+    fmt: (v) => v == null ? '—' : v >= 100 ? d3.format(',.2f')(v) : v >= 1 ? d3.format('.4f')(v) : d3.format('.4r')(v),
+    pct: (v) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%',
+    el(tag, attrs, text) {
+      const e = document.createElement(tag);
+      if (attrs) for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      return e;
+    },
+    msg(d) { return d.status === 'loading' ? '' : d.status === 'ok' ? 'No currency rates yet.' : 'Currency rates are not available yet.'; },
+    pick(b, q) {
+      fx.base = b; fx.quote = q;
+      document.querySelectorAll('.fx-base').forEach((s) => { s.value = b; });
+      document.querySelectorAll('.fx-quote').forEach((s) => { s.value = q; });
+      dash.draw('fx-head'); dash.draw('fx-chart');
+    }
+  };
+
+  dash.draw('fx-date', (el) => {
+    const d = dash.data('fx_daily');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+    const i = d.data.length - 1;
+    el.replaceChildren(fx.el('span', { 'data-source': 'fx_daily', 'data-field': 'date', 'data-row': String(i) }, d3.utcFormat('%-d %b %Y')(new Date(d.data[i].date + 'T00:00:00Z'))));
+  });
+
+  dash.draw('fx-rows', (tb) => {
+    const raw = dash.data('fx_daily');
+    const c = dash.data('fx_cross');
+    if (raw.status !== 'ok' || c.status !== 'ok' || !c.data || !c.data.length) {
+      const tr = fx.el('tr');
+      tr.append(fx.el('td', { class: 'l same', colspan: '7' }, fx.msg(raw)));
+      tb.replaceChildren(tr);
+      return;
+    }
+    tb.replaceChildren(...c.data.map((r) => {
+      const tr = fx.el('tr');
+      tr.append(fx.el('td', { class: 'l b' }, r.base));
+      for (const q of fx.CCYS) {
+        const same = q === r.base;
+        const td = fx.el('td', { class: same ? 'same' : 'pick', title: same ? null : 'Chart ' + r.base + ' in ' + q }, same ? '1' : fx.fmt(r[q]));
+        if (!same && r[q] != null) td.addEventListener('click', () => {
+          fx.pick(r.base, q);
+          const sec = document.getElementById('fx-plot');
+          if (sec) sec.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        });
+        tr.append(td);
+      }
+      return tr;
+    }));
+  });
+
+  dash.draw('fx-head', (el) => {
+    const d = dash.data('fx_changes');
+    if (d.status !== 'ok' || !d.data) { el.replaceChildren(); return; }
+    if (fx.base === fx.quote) { el.replaceChildren(fx.el('span', { class: 'm' }, 'Pick two different currencies.')); return; }
+    const r = d.data.find((x) => x.base === fx.base && x.quote === fx.quote);
+    if (!r) { el.replaceChildren(fx.el('span', { class: 'm' }, 'No rate for ' + fx.base + ' in ' + fx.quote + '.')); return; }
+    const w = 'pair=' + encodeURIComponent(r.pair);
+    const [f, label] = fx.RANGE[fx.range];
+    const p = fx.el('span', { class: 'p' });
+    p.append(document.createTextNode('1 ' + r.base + ' = '), fx.el('span', { 'data-source': 'fx_changes', 'data-field': 'rate', 'data-where': w }, fx.fmt(r.rate)), document.createTextNode(' ' + r.quote));
+    const chg = fx.el('span');
+    chg.append(fx.el('span', { class: r[f] > 0 ? 'fx-up' : r[f] < 0 ? 'fx-down' : null, 'data-source': 'fx_changes', 'data-field': f, 'data-where': w }, fx.pct(r[f])), document.createTextNode(' ' + label));
+    el.replaceChildren(p, chg, fx.el('span', { class: 'm' }, 'close on ' + d3.utcFormat('%-d %b %Y')(new Date(r.date + 'T00:00:00Z'))));
+  });
+
+  dash.draw('fx-chart', (el) => {
+    const d = dash.data('fx_daily');
+    if (d.status !== 'ok' || !d.data.length) { el.replaceChildren(fx.el('p', { class: 'hm-msg' }, fx.msg(d))); return; }
+    const b = fx.base, q = fx.quote;
+    if (b === q) { el.replaceChildren(); return; }
+    const all = [];
+    for (const r of d.data) { const vb = +r[b], vq = +r[q]; if (vb > 0 && vq > 0) all.push({ d: new Date(r.date + 'T00:00:00Z'), c: vq / vb }); }
+    if (!all.length) { el.replaceChildren(fx.el('p', { class: 'hm-msg' }, 'No history for ' + b + ' in ' + q + '.')); return; }
+    const end = all[all.length - 1].d;
+    const start = fx.range === 'ytd' ? new Date(Date.UTC(end.getUTCFullYear(), 0, 1)) : new Date(end.getTime() - fx.RANGE[fx.range][2] * 864e5);
+    const pts = all.filter((p) => p.d >= start);
+
+    const W = Math.max(280, el.clientWidth || 600), H = 300;
+    const y = d3.scaleLinear().domain(d3.extent(pts, (p) => p.c)).nice(5);
+    const yTicks = y.ticks(5);
+    const span = y.domain()[1] - y.domain()[0];
+    const yFmt = (v) => d3.format(span >= 50 ? ',.0f' : span >= 5 ? ',.1f' : span >= 0.5 ? '.2f' : span >= 0.05 ? '.3f' : '.4~r')(v);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '12px sans-serif';
+    const m = { top: 10, right: 16, bottom: 26, left: Math.ceil(d3.max(yTicks, (t) => ctx.measureText(yFmt(t)).width)) + 12 };
+    const x = d3.scaleUtc().domain(d3.extent(pts, (p) => p.d)).range([m.left, W - m.right]);
+    y.range([H - m.bottom, m.top]);
+
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', `Price of 1 ${b} in ${q}`);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(yTicks).join('line')
+      .attr('x1', m.left).attr('x2', W - m.right).attr('y1', (t) => y(t)).attr('y2', (t) => y(t));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.left},0)`)
+      .call(d3.axisLeft(y).tickValues(yTicks).tickFormat(yFmt).tickSize(0).tickPadding(8)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.bottom})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.left - m.right) / 90))).tickSizeOuter(0)
+        .tickFormat(d3.utcFormat(['1m', '3m'].includes(fx.range) ? '%-d %b' : '%b %y')));
+    svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 2).style('stroke', dash.colors[0])
+      .attr('d', d3.line().x((p) => x(p.d)).y((p) => y(p.c)));
+    const dot = svg.append('circle').attr('r', 4).style('fill', dash.colors[0]).style('display', 'none');
+    const overlay = svg.append('rect').attr('x', m.left).attr('y', m.top).attr('width', W - m.left - m.right).attr('height', H - m.top - m.bottom).attr('fill', 'transparent');
+
+    const tip = fx.el('div', { class: 'hm-tip' });
+    tip.hidden = true;
+    const bis = d3.bisector((p) => p.d).center;
+    const show = (ev) => {
+      const [mx] = d3.pointer(ev);
+      const p = pts[bis(pts, x.invert(mx))];
+      if (!p) return;
+      dot.style('display', null).attr('cx', x(p.d)).attr('cy', y(p.c));
+      tip.replaceChildren(fx.el('div', { class: 'n' }, d3.utcFormat('%a %-d %b %Y')(p.d)), fx.el('div', null, '1 ' + b + ' = ' + fx.fmt(p.c) + ' ' + q));
+      tip.hidden = false;
+      const scale = el.clientWidth / W;
+      tip.style.left = Math.min(Math.max(0, x(p.d) * scale + 12), el.clientWidth - tip.offsetWidth) + 'px';
+      tip.style.top = Math.max(0, y(p.c) * scale - 56) + 'px';
+    };
+    overlay.on('pointermove', show).on('pointerdown', show)
+      .on('pointerleave', () => { dot.style('display', 'none'); tip.hidden = true; });
+    el.replaceChildren(svg.node(), tip);
+  });
+
+  document.querySelectorAll('.fx-base').forEach((s) => s.addEventListener('change', () => fx.pick(s.value, fx.quote)));
+  document.querySelectorAll('.fx-quote').forEach((s) => s.addEventListener('change', () => fx.pick(fx.base, s.value)));
+  document.querySelectorAll('.fx-swap').forEach((btn) => btn.addEventListener('click', () => fx.pick(fx.quote, fx.base)));
+  document.querySelectorAll('.fx-range').forEach((s) => s.addEventListener('change', () => { fx.range = s.value; dash.draw('fx-head'); dash.draw('fx-chart'); }));
+</script>
