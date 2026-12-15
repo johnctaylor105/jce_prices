@@ -210,8 +210,26 @@ def main():
     by_code = {}
     for (date, code), r in rows.items():
         by_code.setdefault(code, []).append(r)
-    all_dates = sorted({d for d, _ in rows})
-    as_of = all_dates[-1] if all_dates else None
+    # as_of is the latest COMPLETE trading day. EODHD fills in a day's JSE closes
+    # over the evening, so a run before it has finished sees only a handful of
+    # counters for today. A day counts as complete once it has at least half as
+    # many counters as a normal recent day; rows for a later, partial day stay in
+    # history.csv (the next run's download replaces them) but are left out of
+    # latest.json and closes_1y.csv.
+    per_day = {}
+    for d, _ in rows:
+        per_day[d] = per_day.get(d, 0) + 1
+    all_dates = sorted(per_day)
+    recent = sorted(per_day[d] for d in all_dates[-11:-1]) or [0]
+    typical = recent[len(recent) // 2]
+    complete = [d for d in all_dates if per_day[d] >= typical * 0.5]
+    as_of = complete[-1] if complete else (all_dates[-1] if all_dates else None)
+    if all_dates and as_of != all_dates[-1]:
+        print(f"Latest day {all_dates[-1]} has only {per_day[all_dates[-1]]} counters "
+              f"(typical {typical}); reporting as of {as_of}", flush=True)
+    for code in by_code:
+        by_code[code] = [r for r in by_code[code] if r["date"] <= as_of]
+    by_code = {c: s for c, s in by_code.items() if s}
     as_of_d = dt.date.fromisoformat(as_of) if as_of else today
 
     def back(series, days):
