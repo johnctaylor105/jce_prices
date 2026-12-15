@@ -876,3 +876,237 @@
   document.querySelectorAll('.fx-swap').forEach((btn) => btn.addEventListener('click', () => fx.pick(fx.quote, fx.base)));
   document.querySelectorAll('.fx-range').forEach((s) => s.addEventListener('change', () => { fx.range = s.value; dash.draw('fx-head'); dash.draw('fx-chart'); }));
 </script>
+
+<div class="hm-card cs-card" id="commodities" data-embeddable>
+  <div class="hm-head">
+    <h2>Commodities</h2>
+  </div>
+    <p class="cm-sub">Latest prices in US dollars, as of the date on each. Gold, platinum and the copper fund are daily closes. Crude oil comes from the US Energy Information Administration via FRED, usually about a week behind. Copper is a monthly average. Click a price to chart it.</p>
+    <div class="cm-tiles">
+      <button type="button" class="cm-tile" data-code="GOLD"><span class="cm-n">Gold</span><span class="cm-u">USD per ounce</span><span class="cm-p" data-draw="cm-px" data-code="GOLD">—</span><span class="cm-c" data-draw="cm-chg" data-code="GOLD"></span></button>
+      <button type="button" class="cm-tile" data-code="PLATINUM"><span class="cm-n">Platinum</span><span class="cm-u">USD per ounce</span><span class="cm-p" data-draw="cm-px" data-code="PLATINUM">—</span><span class="cm-c" data-draw="cm-chg" data-code="PLATINUM"></span></button>
+      <button type="button" class="cm-tile" data-code="BRENT"><span class="cm-n">Brent crude</span><span class="cm-u">USD per barrel</span><span class="cm-p" data-draw="cm-px" data-code="BRENT">—</span><span class="cm-c" data-draw="cm-chg" data-code="BRENT"></span></button>
+      <button type="button" class="cm-tile" data-code="WTI"><span class="cm-n">WTI crude</span><span class="cm-u">USD per barrel</span><span class="cm-p" data-draw="cm-px" data-code="WTI">—</span><span class="cm-c" data-draw="cm-chg" data-code="WTI"></span></button>
+      <button type="button" class="cm-tile" data-code="COPPER"><span class="cm-n">Copper</span><span class="cm-u">USD per tonne, monthly average</span><span class="cm-p" data-draw="cm-px" data-code="COPPER">—</span><span class="cm-c" data-draw="cm-chg" data-code="COPPER"></span></button>
+      <button type="button" class="cm-tile" data-code="CPER"><span class="cm-n">Copper fund (CPER)</span><span class="cm-u">USD per unit, tracks COMEX copper daily</span><span class="cm-p" data-draw="cm-px" data-code="CPER">—</span><span class="cm-c" data-draw="cm-chg" data-code="CPER"></span></button>
+    </div>
+    <div class="cm-row" id="cm-plot">
+      <select class="dash-select cm-pick" aria-label="Commodity">
+        <option value="GOLD" selected>Gold (USD per ounce)</option>
+        <option value="PLATINUM">Platinum (USD per ounce)</option>
+        <option value="BRENT">Brent crude (USD per barrel)</option>
+        <option value="WTI">WTI crude (USD per barrel)</option>
+        <option value="COPPER">Copper (USD per tonne, monthly)</option>
+        <option value="CPER">Copper fund CPER (USD per unit)</option>
+      </select>
+      <select class="dash-select cm-range" aria-label="Range">
+        <option value="3m">3 months</option>
+        <option value="ytd">This year</option>
+        <option value="1y" selected>1 year</option>
+        <option value="2y">2 years</option>
+      </select>
+    </div>
+    <div class="cm-head" data-draw="cm-head" data-source="cmd_latest"></div>
+    <div class="cm-chart" data-draw="cm-chart" data-source="commodities"></div>
+    <p class="cm-note">Gold and platinum are spot prices; the copper fund (United States Copper Index Fund) holds COMEX copper futures, so it follows the copper price day to day but is quoted per fund unit, not per tonne. LME copper prices need an LME licence to republish, so they are not used. Changes for copper are month on month.</p>
+</div>
+
+<style>
+  .cm-sub { margin: 0 0 var(--cds-gap-md); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .cm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--cds-gap-sm); margin-bottom: var(--cds-gap-lg); }
+  .cm-tile { text-align: left; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); cursor: pointer; color: inherit; font: inherit; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cm-tile:hover { border-color: var(--color-fg-muted); }
+  .cm-n { font-weight: var(--cds-font-weight-medium); }
+  .cm-u { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-p { font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+  .cm-c { font-size: var(--cds-font-size-caption); display: flex; flex-wrap: wrap; gap: 0 var(--cds-gap-sm); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+  .cm-up { color: var(--color-ok); }
+  .cm-down { color: var(--color-bad); }
+  .cm-row { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; margin-bottom: var(--cds-gap-sm); }
+  .cm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--cds-gap-md); min-height: 2rem; margin-bottom: var(--cds-gap-sm); font-variant-numeric: tabular-nums; }
+  .cm-head .p { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .cm-head .m { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .cm-chart { position: relative; min-height: 300px; }
+  .cm-chart svg { display: block; width: 100%; }
+  .cm-chart svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .cm-chart .grid line { stroke: var(--cds-chart-grid); }
+  .cm-chart .axis path, .cm-chart .axis line { stroke: var(--cds-chart-axis); }
+  .cm-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cm-tip .d { color: var(--cds-text-secondary); }
+  .cm-msg { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-lg) 0; margin: 0; }
+  .cm-note { margin: var(--cds-gap-md) 0 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 75ch; }
+</style>
+
+<script>
+  dash.calc('cmd_latest', {
+    inputs: ['commodities'],
+    title: 'Latest commodity prices and changes',
+    description: 'For each commodity, its latest price in US dollars and the percentage change from the previous price, about a month earlier and about a year earlier.',
+    fn: (rows) => {
+      const by = new Map();
+      for (const r of rows) {
+        const v = +r.close;
+        if (!(v > 0)) continue;
+        if (!by.has(r.code)) by.set(r.code, []);
+        by.get(r.code).push({ date: r.date, v });
+      }
+      const pct = (a, b) => (a && b ? Math.round((a / b - 1) * 1e4) / 100 : null);
+      const out = [];
+      for (const [code, s] of by) {
+        s.sort((a, b) => (a.date < b.date ? -1 : 1));
+        const last = s[s.length - 1];
+        const end = new Date(last.date + 'T00:00:00Z');
+        const before = (days) => {
+          const t = new Date(end.getTime() - days * 864e5).toISOString().slice(0, 10);
+          let hit = null;
+          for (const p of s) { if (p.date <= t) hit = p; else break; }
+          return hit ? hit.v : null;
+        };
+        const monthly = code === 'COPPER';
+        out.push({
+          code,
+          date: last.date,
+          close: Math.round(last.v * 100) / 100,
+          chg_1d: monthly || s.length < 2 ? null : pct(last.v, s[s.length - 2].v),
+          chg_1m: monthly ? (s.length > 1 ? pct(last.v, s[s.length - 2].v) : null) : pct(last.v, before(30)),
+          chg_1y: pct(last.v, before(monthly ? 360 : 365))
+        });
+      }
+      return out;
+    }
+  });
+
+  window.cm = {
+    code: 'GOLD', range: '1y',
+    NAMES: { GOLD: 'Gold', PLATINUM: 'Platinum', BRENT: 'Brent crude', WTI: 'WTI crude', COPPER: 'Copper', CPER: 'Copper fund (CPER)' },
+    UNITS: { GOLD: 'per ounce', PLATINUM: 'per ounce', BRENT: 'per barrel', WTI: 'per barrel', COPPER: 'per tonne', CPER: 'per unit' },
+    RANGE: { '3m': ['over 3 months', 91], 'ytd': ['this year', 0], '1y': ['over 1 year', 366], '2y': ['over 2 years', 731] },
+    usd: (v) => (v == null ? '—' : '$' + d3.format(',.2f')(v)),
+    pct: (v) => (v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%'),
+    cls: (v) => (v == null || v === 0 ? null : v > 0 ? 'cm-up' : 'cm-down'),
+    day: (s) => d3.utcFormat('%-d %b %Y')(new Date(s + 'T00:00:00Z')),
+    month: (s) => d3.utcFormat('%b %Y')(new Date(s + 'T00:00:00Z')),
+    el(tag, attrs, text) {
+      const e = document.createElement(tag);
+      if (attrs) for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      return e;
+    },
+    row(code) {
+      const d = dash.data('cmd_latest');
+      return d.status === 'ok' && d.data ? d.data.find((r) => r.code === code) : null;
+    },
+    pick(code) {
+      cm.code = code;
+      document.querySelectorAll('.cm-pick').forEach((s) => { s.value = code; });
+      dash.draw('cm-head'); dash.draw('cm-chart');
+    }
+  };
+
+  dash.draw('cm-px', (el) => {
+    const code = el.getAttribute('data-code');
+    const r = cm.row(code);
+    if (!r) { el.textContent = '—'; return; }
+    el.replaceChildren(cm.el('span', { 'data-source': 'cmd_latest', 'data-field': 'close', 'data-where': 'code=' + code }, cm.usd(r.close)));
+  });
+
+  dash.draw('cm-chg', (el) => {
+    const code = el.getAttribute('data-code');
+    const r = cm.row(code);
+    if (!r) { el.replaceChildren(); return; }
+    const w = 'code=' + code;
+    const part = (label, f) => {
+      const s = cm.el('span', null, label + ' ');
+      s.append(cm.el('span', { class: cm.cls(r[f]), 'data-source': 'cmd_latest', 'data-field': f, 'data-where': w }, cm.pct(r[f])));
+      return s;
+    };
+    const kids = code === 'COPPER'
+      ? [cm.el('span', null, cm.month(r.date)), part('m/m', 'chg_1m'), part('1y', 'chg_1y')]
+      : [cm.el('span', null, cm.day(r.date)), part('day', 'chg_1d'), part('1y', 'chg_1y')];
+    el.replaceChildren(...kids);
+  });
+
+  dash.draw('cm-head', (el) => {
+    const r = cm.row(cm.code);
+    if (!r) { el.replaceChildren(); return; }
+    const p = cm.el('span', { class: 'p' });
+    p.append(document.createTextNode(cm.NAMES[r.code] + ' '),
+      cm.el('span', { 'data-source': 'cmd_latest', 'data-field': 'close', 'data-where': 'code=' + r.code }, cm.usd(r.close)),
+      document.createTextNode(' ' + cm.UNITS[r.code]));
+    el.replaceChildren(p, cm.el('span', { class: 'm' }, r.code === 'COPPER' ? 'average for ' + cm.month(r.date) : 'close on ' + cm.day(r.date)));
+  });
+
+  dash.draw('cm-chart', (el) => {
+    const d = dash.data('commodities');
+    if (d.status === 'loading') { el.replaceChildren(); return; }
+    if (d.status !== 'ok') {
+      el.replaceChildren(cm.el('p', { class: 'cm-msg' }, d.status === 'missing' || d.status === 'error'
+        ? 'Commodity prices show here once the GitHub job has collected them.' : '—'));
+      return;
+    }
+    const code = cm.code, monthly = code === 'COPPER';
+    const all = d.data.filter((r) => r.code === code && +r.close > 0)
+      .map((r) => ({ d: new Date(r.date + 'T00:00:00Z'), c: +r.close })).sort((a, b) => a.d - b.d);
+    if (!all.length) { el.replaceChildren(cm.el('p', { class: 'cm-msg' }, 'No prices for ' + cm.NAMES[code] + ' yet.')); return; }
+    const end = all[all.length - 1].d;
+    const start = cm.range === 'ytd' ? new Date(Date.UTC(end.getUTCFullYear(), 0, 1)) : new Date(end.getTime() - cm.RANGE[cm.range][1] * 864e5);
+    const pts = all.filter((p) => p.d >= start);
+    if (pts.length < 2) {
+      el.replaceChildren(cm.el('p', { class: 'cm-msg' }, monthly ? 'Copper is a monthly average: choose 1 year or 2 years to see a trend.' : 'Not enough prices in this range.'));
+      return;
+    }
+    const W = Math.max(280, el.clientWidth || 600), H = 300;
+    const y = d3.scaleLinear().domain(d3.extent(pts, (p) => p.c)).nice(5);
+    const yTicks = y.ticks(5);
+    const span = y.domain()[1] - y.domain()[0];
+    const yFmt = (v) => '$' + d3.format(span >= 50 ? ',.0f' : span >= 5 ? ',.1f' : ',.2f')(v);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = '12px sans-serif';
+    const m = { top: 10, right: 16, bottom: 26, left: Math.ceil(d3.max(yTicks, (t) => ctx.measureText(yFmt(t)).width)) + 12 };
+    const x = d3.scaleUtc().domain(d3.extent(pts, (p) => p.d)).range([m.left, W - m.right]);
+    y.range([H - m.bottom, m.top]);
+
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', `${cm.NAMES[code]} price in US dollars ${cm.UNITS[code]}, ${cm.RANGE[cm.range][0]}`);
+    svg.append('g').attr('class', 'grid').selectAll('line').data(yTicks).join('line')
+      .attr('x1', m.left).attr('x2', W - m.right).attr('y1', (t) => y(t)).attr('y2', (t) => y(t));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(${m.left},0)`)
+      .call(d3.axisLeft(y).tickValues(yTicks).tickFormat(yFmt).tickSize(0).tickPadding(8)).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - m.bottom})`)
+      .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - m.left - m.right) / 90))).tickSizeOuter(0)
+        .tickFormat(d3.utcFormat(cm.range === '3m' ? '%-d %b' : '%b %y')));
+    svg.append('path').datum(pts).attr('fill', 'none').attr('stroke-width', 2).style('stroke', dash.colors[0])
+      .attr('d', d3.line().x((p) => x(p.d)).y((p) => y(p.c)));
+    if (monthly) svg.append('g').selectAll('circle').data(pts).join('circle')
+      .attr('r', 3).attr('cx', (p) => x(p.d)).attr('cy', (p) => y(p.c)).style('fill', dash.colors[0]);
+    const dot = svg.append('circle').attr('r', 4).style('fill', dash.colors[0]).style('display', 'none');
+    const overlay = svg.append('rect').attr('x', m.left).attr('y', m.top).attr('width', W - m.left - m.right).attr('height', H - m.top - m.bottom).attr('fill', 'transparent');
+
+    const tip = cm.el('div', { class: 'cm-tip' });
+    tip.style.display = 'none';
+    const bis = d3.bisector((p) => p.d).center;
+    const show = (ev) => {
+      const [mx] = d3.pointer(ev);
+      const p = pts[bis(pts, x.invert(mx))];
+      if (!p) return;
+      dot.style('display', null).attr('cx', x(p.d)).attr('cy', y(p.c));
+      tip.replaceChildren(cm.el('div', { class: 'd' }, monthly ? 'Average for ' + d3.utcFormat('%B %Y')(p.d) : d3.utcFormat('%a %-d %b %Y')(p.d)),
+        cm.el('div', null, cm.usd(p.c) + ' ' + cm.UNITS[code]));
+      tip.style.display = 'block';
+      const scale = el.clientWidth / W;
+      tip.style.left = Math.min(Math.max(0, x(p.d) * scale + 12), el.clientWidth - tip.offsetWidth) + 'px';
+      tip.style.top = Math.max(0, y(p.c) * scale - 52) + 'px';
+    };
+    overlay.on('pointermove', show).on('pointerdown', show)
+      .on('pointerleave', () => { dot.style('display', 'none'); tip.style.display = 'none'; });
+    el.replaceChildren(svg.node(), tip);
+  });
+
+  document.querySelectorAll('.cm-tile').forEach((b) => b.addEventListener('click', () => {
+    cm.pick(b.getAttribute('data-code'));
+    const sec = document.getElementById('cm-plot');
+    if (sec) sec.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }));
+  document.querySelectorAll('.cm-pick').forEach((s) => s.addEventListener('change', () => cm.pick(s.value)));
+  document.querySelectorAll('.cm-range').forEach((s) => s.addEventListener('change', () => { cm.range = s.value; dash.draw('cm-head'); dash.draw('cm-chart'); }));
+</script>

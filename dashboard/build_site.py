@@ -15,17 +15,19 @@ site = sys.argv[1]
 os.makedirs(site, exist_ok=True)
 page = open(os.path.join(here, "page.html"), encoding="utf-8").read()
 
-# Currency rates: data/fx_daily.csv (units per 1 USD) becomes <site>/data/fx_daily.json.
-fx_csv = os.path.join(os.path.dirname(here), "data", "fx_daily.csv")
-if os.path.exists(fx_csv):
-    import csv
+# CSV data files from the nightly job become JSON files the page can load:
+# data/fx_daily.csv (units per 1 USD) and data/commodities.csv (date, code, close).
+import csv
+for name in ("fx_daily", "commodities"):
+    src_csv = os.path.join(os.path.dirname(here), "data", name + ".csv")
+    if not os.path.exists(src_csv):
+        print(f"no data/{name}.csv yet; its card will say the data is not available")
+        continue
     os.makedirs(os.path.join(site, "data"), exist_ok=True)
-    with open(fx_csv, newline="") as f:
-        fx_rows = [{k: (v if k == "date" else (float(v) if v else None)) for k, v in r.items()} for r in csv.DictReader(f)]
-    json.dump({"rows": fx_rows}, open(os.path.join(site, "data", "fx_daily.json"), "w"), separators=(",", ":"))
-    print("fx_daily.json:", len(fx_rows), "days")
-else:
-    print("no data/fx_daily.csv yet; the currency card will say rates are not available")
+    with open(src_csv, newline="") as f:
+        out_rows = [{k: (v if k in ("date", "code") else (float(v) if v else None)) for k, v in r.items()} for r in csv.DictReader(f)]
+    json.dump({"rows": out_rows}, open(os.path.join(site, "data", name + ".json"), "w"), separators=(",", ":"))
+    print(f"{name}.json: {len(out_rows)} rows")
 
 as_of = ""
 day = os.path.join(site, "data", "jse_day.json")
@@ -38,7 +40,7 @@ HEAD = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JSE heatmap, charts and currencies</title>
+<title>JSE heatmap, charts, currencies and commodities</title>
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <style>
   :root {
@@ -80,7 +82,7 @@ HEAD = r"""<!DOCTYPE html>
 </head>
 <body>
 <div id="dash-root">
-<h1 class="site-title">JSE heatmap, charts and currencies</h1>
+<h1 class="site-title">JSE heatmap, charts, currencies and commodities</h1>
 <script>
 /* Stand-in for the claude.ai dashboard API, so the same page runs as a plain web page. */
 (function () {
@@ -151,7 +153,7 @@ HEAD = r"""<!DOCTYPE html>
 """
 
 FOOT = """
-<p class="site-foot">Prices: EODHD end-of-day, JSE, collected nightly by the jce_prices GitHub job{asof}. Sectors: ICB industries from Listcorp; ETF types from the JSE ETF list. Not investment advice.</p>
+<p class="site-foot">Prices: EODHD end-of-day, JSE, collected nightly by the jce_prices GitHub job{asof}. Sectors: ICB industries from Listcorp; ETF types from the JSE ETF list. Gold, platinum and the copper fund from EODHD; crude oil and monthly copper from FRED. Not investment advice.</p>
 </div>
 </body>
 </html>
