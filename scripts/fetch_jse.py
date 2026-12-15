@@ -8,6 +8,13 @@ Also writes data/fx_daily.csv: about two years of daily closing exchange rates
 for USD, EUR, GBP, ZAR, JPY and CNH, each as units per 1 US dollar, so any
 cross rate is one division. A currency failure never stops the share prices.
 
+And writes data/commodities.csv (date, code, close) for about two years:
+  GOLD, PLATINUM  spot, USD per troy ounce, daily      (EODHD XAUUSD/XPTUSD.FOREX)
+  CPER            United States Copper Index Fund, USD per unit, daily (EODHD)
+  BRENT, WTI      crude oil spot, USD per barrel, daily (FRED, usually ~1 week behind)
+  COPPER          copper, USD per tonne, monthly average (FRED PCOPPUSDM, IMF)
+A series that fails keeps its rows from the previous file.
+
 Needs the EODHD_API_TOKEN environment variable. Standard library only.
 """
 import csv
@@ -42,6 +49,11 @@ FX_PAIRS = {
     "CNH": ("USDCNH", False),
 }
 FX_REQUIRED = {"EUR", "GBP", "ZAR"}
+COMMODITIES = os.path.join(DATA, "commodities.csv")
+# Code -> EODHD ticker (daily end-of-day closes).
+CMD_EODHD = {"GOLD": "XAUUSD.FOREX", "PLATINUM": "XPTUSD.FOREX", "CPER": "CPER.US"}
+# Code -> FRED series id (public CSV download, no key needed).
+CMD_FRED = {"BRENT": "DCOILBRENTEU", "WTI": "DCOILWTICO", "COPPER": "PCOPPUSDM"}
 FIELDS = ["date", "code", "open", "high", "low", "close", "adj_close", "volume"]
 
 calls = 0
@@ -163,6 +175,72 @@ def fetch_fx(today):
         for d in dates:
             w.writerow([d, 1] + [f"{per_usd[c][d]:.6g}" for c in ccys])
     print(f"FX: {len(dates)} days to {dates[-1] if dates else '-'} for USD, {', '.join(ccys)}", flush=True)
+
+
+def fred_series(series_id, start):
+    """{date: value} from FRED's public CSV download. Missing days ('.') are skipped."""
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}"
+    req = urllib.request.Request(url, headers={"User-Agent": "jce_prices GitHub job"})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                text = r.read().decode("utf-8")
+            break
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise
+            time.sleep(3 * (attempt + 1))
+    out = {}
+    for row in list(csv.reader(text.splitlines()))[1:]:
+        if len(row) >= 2 and num(row[1]) is not None and row[0] >= start:
+            out[row[0]] = num(row[1])
+    return out
+
+
+def fetch_commodities(today):
+    """Write data/commodities.csv: date, code, close (USD)."""
+    start = (today - dt.timedelta(days=FX_DAYS)).isoformat()
+    got = {}
+    for code, ticker in CMD_EODHD.items():
+        try:
+            series = {}
+            for rec in get(f"eod/{ticker}", **{"from": start, "order": "a"}) or []:
+                close, d = num(rec.get("close")), rec.get("date")
+                if d and close and close > 0 and dt.date.fromisoformat(d).weekday() < 5:
+                    series[d] = close
+            if series:
+                got[code] = series
+            else:
+                print(f"Commodity {code} ({ticker}) returned no rows", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"Commodity {code} ({ticker}) failed: {e}", flush=True)
+    for code, sid in CMD_FRED.items():
+        try:
+            series = fred_series(sid, start)
+            if series:
+                got[code] = series
+            else:
+                print(f"Commodity {code} (FRED {sid}) returned no rows", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"Commodity {code} (FRED {sid}) failed: {e}", flush=True)
+
+    # Keep the previous rows of any series that failed this time.
+    fresh = set(got)
+    if os.path.exists(COMMODITIES):
+        with open(COMMODITIES, newline="") as f:
+            for r in csv.DictReader(f):
+                if r["code"] not in fresh and num(r["close"]):
+                    got.setdefault(r["code"], {})[r["date"]] = num(r["close"])
+    if not got:
+        print("Commodities not written: nothing downloaded", flush=True)
+        return
+    rows = sorted((d, c, v) for c, s in got.items() for d, v in s.items())
+    with open(COMMODITIES, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["date", "code", "close"])
+        for d, c, v in rows:
+            w.writerow([d, c, f"{v:.6g}"])
+    print("Commodities: " + ", ".join(f"{c} to {max(s)}" for c, s in sorted(got.items())), flush=True)
 
 
 def main():
@@ -322,6 +400,11 @@ def main():
         fetch_fx(today)
     except Exception as e:  # noqa: BLE001
         print(f"FX step failed: {e}", flush=True)
+
+    try:
+        fetch_commodities(today)
+    except Exception as e:  # noqa: BLE001
+        print(f"Commodities step failed: {e}", flush=True)
 
 
 if __name__ == "__main__":
