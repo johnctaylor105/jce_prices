@@ -60,7 +60,7 @@
     </div>
   </div>
   <div class="hm-map dash-skeleton" data-draw="map" data-source="jse_day jse_1w jse_1m jse_3m jse_6m jse_1y jse_2y"></div>
-  <p class="hm-note">Counters are grouped by ICB industry as listed on Listcorp, with property split out of Financials. Choose "ETFs" to see ETFs instead, grouped by type using the categories in the JSE's ETF list. A few counters Listcorp does not list, such as preference shares and recent listings, are placed with their parent company or by type. Each block is one counter, and its area is the rand value traded. For a day, the colour is the change from that day's opening price to its closing price. For longer periods, it is the change from the close at the start of the period to the latest close, adjusted for dividends, and the area is the value traded over the period. Periods count trading days back from the latest trading day: 1 week is 5, 1 month 21, 3 months 63, 6 months 126, 1 year 252 and 2 years 504. The colour scale widens with the period, as shown in the legend. Hover or tap a block for its prices.</p>
+  <p class="hm-note">Counters are grouped by ICB industry as listed on Listcorp, with property split out of Financials. Choose "ETFs" to see ETFs instead, grouped by type using the categories in the JSE's ETF list. A few counters Listcorp does not list, such as preference shares and recent listings, are placed with their parent company or by type. Each block is one counter, and its area is the rand value traded. For a day, the colour is the change from the previous trading day's close to that day's close, adjusted for dividends. For longer periods, it is the change from the close at the start of the period to the latest close, adjusted for dividends, and the area is the value traded over the period. Periods count trading days back from the latest trading day: 1 week is 5, 1 month 21, 3 months 63, 6 months 126, 1 year 252 and 2 years 504. The colour scale widens with the period, as shown in the legend. Hover or tap a block for its prices.</p>
 </div>
 
 <div class="hm-card cs-card" id="candles" data-embeddable>
@@ -160,14 +160,14 @@
   dash.calc('day_summary', {
     inputs: ['jse_day'],
     title: 'Shares and ETFs up, down and total value traded',
-    description: 'For shares and for ETFs separately, counts those that traded on the day by whether they closed above or below their open, and adds up the rand value traded.',
+    description: 'For shares and for ETFs separately, counts those that traded on the day by whether they closed above or below the previous close, and adds up the rand value traded.',
     fn: (day) => ['Share', 'ETF'].map((kind) => {
       const rows = day.filter((r) => r.type === kind);
       return {
         kind,
         traded: rows.length,
-        up: rows.filter((r) => +r.chg_oc_pct > 0).length,
-        down: rows.filter((r) => +r.chg_oc_pct < 0).length,
+        up: rows.filter((r) => +r.chg_1d_pct > 0).length,
+        down: rows.filter((r) => +r.chg_1d_pct < 0).length,
         value_total: rows.reduce((s, r) => s + (+r.value_traded_zar || 0), 0),
       };
     }),
@@ -196,7 +196,7 @@
     const w = 'kind=' + window.hmKind;
     const mk = (f, t) => window.hmLedeMark('day_summary', w, f, t);
     el.replaceChildren('On ' + window.hmAsOfText() + ', ', mk('up', String(row.up)), ' of the ', mk('traded', String(row.traded)),
-      ' ' + window.hmKindWord() + ' that traded closed above their opening price and ', mk('down', String(row.down)),
+      ' ' + window.hmKindWord() + ' that traded closed above the previous day\'s close and ', mk('down', String(row.down)),
       ' closed below it, with ', mk('value_total', hmRand(row.value_total)), ' changing hands.');
   });
 
@@ -497,7 +497,7 @@
   dash.draw('map', (el) => {
     const wk = window.hmPeriod !== 'day';
     const dsId = wk ? 'jse_' + window.hmPeriod : 'jse_day';
-    const fld = wk ? 'chg_pct' : 'chg_oc_pct';
+    const fld = wk ? 'chg_pct' : 'chg_1d_pct';
     const scale = window.hmScale[window.hmPeriod] || 4;
     const d = dash.data(dsId);
     if (d.status === 'loading') return;
@@ -586,8 +586,8 @@
           ['Share of period', d3.format('.1%')(+r.value_traded_zar / root.value)],
         ] : [
           [r.etf_cat ? 'ETF type' : 'Sector', r.etf_cat || r.sector || 'Other'],
-          ['Open to close', hmPct(+r.chg_oc_pct)],
           ['Vs previous close', r.chg_1d_pct == null ? '—' : hmPct(+r.chg_1d_pct)],
+          ['Open to close', hmPct(+r.chg_oc_pct)],
           ['Open', zar(r.open_zar)],
           ['High', zar(r.high_zar)],
           ['Low', zar(r.low_zar)],
@@ -621,7 +621,7 @@
 
     const svgLabel = wk
       ? `Treemap of ${rows.length} JSE counters for the ${window.hmPlabel[window.hmPeriod]} to ${window.hmAsOfText()}, grouped by sector, sized by value traded and coloured by change over the period.`
-      : `Treemap of ${rows.length} JSE counters on ${window.hmAsOfText()}, grouped by sector, sized by value traded and coloured by open to close change.`;
+      : `Treemap of ${rows.length} JSE counters on ${window.hmAsOfText()}, grouped by sector, sized by value traded and coloured by change from the previous close.`;
     el.setAttribute('role', 'img');
     el.setAttribute('aria-label', svgLabel);
     el.replaceChildren(...heads, ...tiles, tip);
